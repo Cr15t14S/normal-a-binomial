@@ -2,10 +2,13 @@ import gsap from 'gsap';
 import {
   evaluateComparison,
   type ComparisonResult,
+  type ConditionLevel,
   type ProbabilityType,
   type SimulationParams,
 } from '../utils/stats';
 import { createSimulatorChart, type SimulatorChartController } from './simulatorChart';
+import { waitForChartFonts } from '../utils/fonts';
+import { createSignalEffects } from './signalEffects';
 
 type PresetId = 'fail' | 'fair' | 'bartos';
 
@@ -49,11 +52,13 @@ function getRequiredElement<T extends HTMLElement>(id: string): T {
 }
 
 export function initSimulatorApp(): void {
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Movimiento solo si el usuario no pidió reducirlo; se actualiza en vivo con gsap.matchMedia.
+  let motionOK = false;
+  const mm = gsap.matchMedia();
 
   let activePreset: PresetId | null = 'fair';
   const state: SimulationParams = { ...PRESETS.fair };
-  let previousIsValid: boolean | null = null;
+  let previousLevel: ConditionLevel | null = null;
   let isBartosVisible = false;
 
   const presetButtons = Array.from(
@@ -101,6 +106,17 @@ export function initSimulatorApp(): void {
   const valZ2 = getRequiredElement<HTMLElement>('val-z2');
 
   const precisionCard = getRequiredElement<HTMLElement>('precision-card');
+
+  // Anuncios del semáforo: educado para ok/warn, alerta para fail (solo al cambiar de nivel).
+  const signalLive = getRequiredElement<HTMLElement>('signal-live');
+  const signalAlert = getRequiredElement<HTMLElement>('signal-alert');
+
+  const signalEffects = createSignalEffects({
+    plot: document.querySelector<HTMLElement>('.cockpit-plot') ?? canvas,
+    frameGlow: getRequiredElement<HTMLElement>('frame-glow'),
+    chip: conditionsBadge,
+    vignette: getRequiredElement<HTMLElement>('signal-vignette'),
+  });
   const rowWithCC = getRequiredElement<HTMLElement>('row-with-cc');
   const rowWithoutCC = getRequiredElement<HTMLElement>('row-without-cc');
   const tagActiveCC = getRequiredElement<HTMLElement>('tag-active-cc');
@@ -116,22 +132,24 @@ export function initSimulatorApp(): void {
   const errWithoutCC = getRequiredElement<HTMLElement>('err-without-cc');
 
   let chartController: SimulatorChartController | null = null;
+  // El canvas no se redibuja al llegar la fuente: se crea la gráfica cuando ya está cargada.
+  let chartFontsReady = false;
 
   function pulsePrecisionCard(): void {
-    if (prefersReducedMotion) {
+    if (!motionOK) {
       return;
     }
 
     gsap.fromTo(
       precisionCard,
-      { scale: 0.985, borderColor: '#4F46E5' },
+      { scale: 0.985, opacity: 0.7 },
       {
         scale: 1,
-        borderColor: '#E2E8F0',
+        opacity: 1,
         duration: 0.36,
-        ease: 'power2.out',
+        ease: 'expo.out',
         overwrite: 'auto',
-        clearProps: 'transform,borderColor',
+        clearProps: 'transform,opacity',
       }
     );
   }
@@ -145,7 +163,7 @@ export function initSimulatorApp(): void {
 
     if (shouldShow) {
       bartosCard.classList.remove('hidden');
-      if (!prefersReducedMotion) {
+      if (motionOK) {
         gsap.fromTo(
           bartosCard,
           { autoAlpha: 0, y: -10, scale: 0.99 },
@@ -154,7 +172,7 @@ export function initSimulatorApp(): void {
             y: 0,
             scale: 1,
             duration: 0.36,
-            ease: 'power2.out',
+            ease: 'expo.out',
             overwrite: 'auto',
             clearProps: 'transform',
           }
@@ -162,7 +180,7 @@ export function initSimulatorApp(): void {
       } else {
         gsap.set(bartosCard, { autoAlpha: 1 });
       }
-    } else if (!prefersReducedMotion) {
+    } else if (motionOK) {
       gsap.to(bartosCard, {
         autoAlpha: 0,
         y: -8,
@@ -181,35 +199,15 @@ export function initSimulatorApp(): void {
     }
   }
 
-  function animateConditionStateChange(isValid: boolean): void {
-    if (prefersReducedMotion) {
-      return;
+  function announceCondition(level: ConditionLevel, message: string): void {
+    // Vaciar ambas regiones primero para que el lector repita aunque el texto coincida.
+    signalLive.textContent = '';
+    signalAlert.textContent = '';
+    if (level === 'fail') {
+      signalAlert.textContent = message;
+    } else {
+      signalLive.textContent = message;
     }
-
-    gsap.fromTo(
-      conditionsBadge,
-      { scale: 0.95 },
-      {
-        scale: 1,
-        duration: 0.32,
-        ease: 'back.out(1.7)',
-        overwrite: 'auto',
-        clearProps: 'transform',
-      }
-    );
-
-    gsap.fromTo(
-      conditionsCard,
-      { scale: 0.988, y: isValid ? -2 : 2 },
-      {
-        scale: 1,
-        y: 0,
-        duration: 0.32,
-        ease: 'power2.out',
-        overwrite: 'auto',
-        clearProps: 'transform',
-      }
-    );
   }
 
   function syncControlsUI(): void {
@@ -223,46 +221,29 @@ export function initSimulatorApp(): void {
     badgeK.textContent = String(state.k);
     labelKMax.textContent = String(state.n);
 
+    // El aspecto de cada estado vive en el CSS de index.astro (aria-* y data-*).
     for (const btn of presetButtons) {
       const id = btn.dataset.preset as PresetId | undefined;
-      const isSelected = id === activePreset;
-      btn.setAttribute('aria-pressed', String(isSelected));
-      btn.classList.toggle('border-primary', isSelected);
-      btn.classList.toggle('bg-primary/8', isSelected);
-      btn.classList.toggle('ring-2', isSelected);
-      btn.classList.toggle('ring-primary/20', isSelected);
-      btn.classList.toggle('border-slate-200', !isSelected);
-      btn.classList.toggle('bg-white', !isSelected);
+      btn.setAttribute('aria-pressed', String(id === activePreset));
     }
 
     for (const btn of typeButtons) {
       const btnType = btn.dataset.probType as ProbabilityType | undefined;
-      const isSelected = btnType === state.type;
-      btn.setAttribute('aria-pressed', String(isSelected));
-      btn.classList.toggle('bg-primary', isSelected);
-      btn.classList.toggle('text-white', isSelected);
-      btn.classList.toggle('shadow-xs', isSelected);
-      btn.classList.toggle('text-slate-700', !isSelected);
-      btn.classList.toggle('hover:bg-slate-200/70', !isSelected);
+      btn.setAttribute('aria-pressed', String(btnType === state.type));
     }
 
     toggleCC.setAttribute('aria-checked', String(state.useCC));
-    toggleCC.classList.toggle('bg-primary', state.useCC);
-    toggleCC.classList.toggle('bg-slate-300', !state.useCC);
-    toggleCCThumb.classList.toggle('translate-x-5', state.useCC);
-    toggleCCThumb.classList.toggle('translate-x-0.5', !state.useCC);
+    toggleCCThumb.dataset.state = state.useCC ? 'on' : 'off';
 
     badgeCCState.textContent = state.useCC ? 'ACTIVA' : 'INACTIVA';
-    badgeCCState.className = state.useCC
-      ? 'rounded-md bg-primary/12 px-2 py-0.5 font-mono text-xs font-bold text-primary'
-      : 'rounded-md bg-alert/12 px-2 py-0.5 font-mono text-xs font-bold text-alert';
+    badgeCCState.dataset.state = state.useCC ? 'on' : 'off';
   }
 
-  function applyConditionPill(pill: HTMLElement, valid: boolean): void {
-    pill.textContent = valid ? '≥ 5' : '< 5';
-    pill.className = valid
-      ? 'inline-flex items-center rounded-full bg-valid/15 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800 ring-1 ring-inset ring-valid/35'
-      : 'inline-flex items-center rounded-full bg-alert/15 px-2.5 py-0.5 font-mono text-xs font-bold text-rose-800 ring-1 ring-inset ring-alert/35';
+  const PILL_TEXT: Record<ConditionLevel, string> = { ok: '≥ 10', warn: '5–10', fail: '< 5' };
+
+  function applyConditionPill(pill: HTMLElement, level: ConditionLevel): void {
+    pill.textContent = PILL_TEXT[level];
+    pill.dataset.state = level;
   }
 
   function updateMetricsUI(result: ComparisonResult): void {
@@ -273,28 +254,23 @@ export function initSimulatorApp(): void {
 
     valNp.textContent = condition.np.toFixed(2);
     valNq.textContent = condition.nq.toFixed(2);
-    applyConditionPill(pillNp, condition.npValid);
-    applyConditionPill(pillNq, condition.nqValid);
+    applyConditionPill(pillNp, condition.npLevel);
+    applyConditionPill(pillNq, condition.nqLevel);
 
     conditionsLabel.textContent = condition.label;
-    if (condition.isValid) {
-      conditionsCard.className =
-        'rounded-2xl border-2 border-valid/40 bg-white p-4 shadow-xs transition-colors sm:p-5';
-      conditionsBadge.className =
-        'mt-2.5 inline-flex w-full items-center gap-2 rounded-xl bg-valid/12 px-3 py-2 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-valid/30';
-      conditionsDot.className = 'h-2.5 w-2.5 shrink-0 rounded-full bg-valid';
-    } else {
-      conditionsCard.className =
-        'rounded-2xl border-2 border-alert/45 bg-white p-4 shadow-xs transition-colors sm:p-5';
-      conditionsBadge.className =
-        'mt-2.5 inline-flex w-full items-center gap-2 rounded-xl bg-alert/12 px-3 py-2 text-xs font-semibold text-rose-900 ring-1 ring-inset ring-alert/30';
-      conditionsDot.className = 'h-2.5 w-2.5 shrink-0 rounded-full bg-alert';
-    }
+    const level = condition.level;
+    conditionsCard.dataset.state = level;
+    conditionsBadge.dataset.state = level;
+    conditionsDot.dataset.state = level;
 
-    if (previousIsValid !== null && previousIsValid !== condition.isValid) {
-      animateConditionStateChange(condition.isValid);
+    if (previousLevel === null) {
+      // Carga inicial: se registra el nivel, sin efecto ni anuncio.
+      signalEffects.prime(level);
+    } else if (previousLevel !== level) {
+      announceCondition(level, condition.label);
+      signalEffects.play(level);
     }
-    previousIsValid = condition.isValid;
+    previousLevel = level;
 
     valMu.textContent = formatMu(mu);
     valSigma.textContent = sigma.toFixed(2);
@@ -325,34 +301,17 @@ export function initSimulatorApp(): void {
     valCCPct.textContent = `${(result.normalWithCC * 100).toFixed(2)}%`;
     valCCDec.textContent = result.normalWithCC.toFixed(4);
     errWithCC.textContent = `Error: ${(result.errorWithCC * 100).toFixed(2)}%`;
-    errWithCC.className =
-      result.errorWithCC <= 0.015
-        ? 'rounded-md bg-valid/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800'
-        : 'rounded-md bg-alert/15 px-2 py-0.5 font-mono text-xs font-bold text-rose-800';
+    errWithCC.dataset.level = result.errorWithCC <= 0.015 ? 'low' : 'high';
 
     valNoCCPct.textContent = `${(result.normalWithoutCC * 100).toFixed(2)}%`;
     valNoCCDec.textContent = result.normalWithoutCC.toFixed(4);
     errWithoutCC.textContent = `Error: ${(result.errorWithoutCC * 100).toFixed(2)}%`;
-    errWithoutCC.className =
-      result.errorWithoutCC <= 0.015
-        ? 'rounded-md bg-valid/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800'
-        : 'rounded-md bg-alert/15 px-2 py-0.5 font-mono text-xs font-bold text-rose-800';
+    errWithoutCC.dataset.level = result.errorWithoutCC <= 0.015 ? 'low' : 'high';
 
-    if (state.useCC) {
-      rowWithCC.className =
-        'rounded-xl border-2 border-primary bg-primary/6 px-3.5 py-2.5 transition-colors';
-      rowWithoutCC.className =
-        'rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 opacity-80 transition-colors';
-      tagActiveCC.classList.remove('hidden');
-      tagActiveNoCC.classList.add('hidden');
-    } else {
-      rowWithCC.className =
-        'rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 opacity-80 transition-colors';
-      rowWithoutCC.className =
-        'rounded-xl border-2 border-alert bg-alert/6 px-3.5 py-2.5 transition-colors';
-      tagActiveCC.classList.add('hidden');
-      tagActiveNoCC.classList.remove('hidden');
-    }
+    rowWithCC.dataset.active = String(state.useCC);
+    rowWithoutCC.dataset.active = String(!state.useCC);
+    tagActiveCC.classList.toggle('hidden', !state.useCC);
+    tagActiveNoCC.classList.toggle('hidden', state.useCC);
   }
 
   function render(): void {
@@ -363,7 +322,9 @@ export function initSimulatorApp(): void {
     updateMetricsUI(result);
 
     if (!chartController) {
-      chartController = createSimulatorChart(canvas, state, result);
+      if (chartFontsReady) {
+        chartController = createSimulatorChart(canvas, state, result);
+      }
     } else {
       chartController.update(state, result);
     }
@@ -424,15 +385,43 @@ export function initSimulatorApp(): void {
 
   render();
 
-  if (!prefersReducedMotion) {
+  // En móvil los escenarios son una fila deslizable: deja visible el seleccionado
+  // (solo desplaza la fila, nunca la página).
+  const selectedPreset = presetButtons.find((btn) => btn.getAttribute('aria-pressed') === 'true');
+  const presetTrack = selectedPreset?.parentElement;
+  if (selectedPreset && presetTrack && presetTrack.scrollWidth > presetTrack.clientWidth) {
+    // Centrado: asoman los escenarios vecinos a ambos lados y se ve que la fila desliza.
+    // (La fila es position: relative, así que offsetLeft ya es relativo a ella.)
+    presetTrack.scrollLeft = Math.max(
+      0,
+      selectedPreset.offsetLeft - (presetTrack.clientWidth - selectedPreset.offsetWidth) / 2
+    );
+  }
+
+  void waitForChartFonts().then(() => {
+    chartFontsReady = true;
+    if (!chartController) {
+      chartController = createSimulatorChart(canvas, state, evaluateComparison(state));
+    }
+  });
+
+  mm.add('(prefers-reduced-motion: no-preference)', () => {
+    motionOK = true;
+
+    // Entrada: título, escenarios, barra de sliders y paneles laterales.
+    // La gráfica no se anima: es el instrumento y debe estar quieta.
     const entranceTargets = document.querySelectorAll<HTMLElement>('[data-sim-entrance]');
     gsap.from(entranceTargets, {
-      y: 16,
+      y: 8,
       autoAlpha: 0,
-      duration: 0.48,
-      stagger: 0.07,
-      ease: 'power2.out',
+      duration: 0.4,
+      stagger: 0.05,
+      ease: 'expo.out',
       clearProps: 'transform,opacity,visibility',
     });
-  }
+
+    return () => {
+      motionOK = false;
+    };
+  });
 }

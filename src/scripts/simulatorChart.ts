@@ -19,6 +19,8 @@ import {
   type ComparisonResult,
   type SimulationParams,
 } from '../utils/stats';
+import { getFontStack } from '../utils/fonts';
+import { tokenColor } from '../utils/tokens';
 
 Chart.register(
   BarController,
@@ -41,6 +43,124 @@ interface CutoffPluginState {
   useCC: boolean;
 }
 
+/** Colores de la gráfica, leídos de los tokens CSS (src/styles/global.css). */
+interface ChartPalette {
+  binomial: string;
+  binomialFill: string;
+  excluded: string;
+  excludedFill: string;
+  normal: string;
+  normalArea: string;
+  cutoff: string;
+  grid: string;
+  axis: string;
+  tick: string;
+  title: string;
+  ink: string;
+  inkMuted: string;
+  surface: string;
+  panel: string;
+  panelRaised: string;
+}
+
+function readChartPalette(): ChartPalette {
+  return {
+    binomial: tokenColor('--color-chart-binomial'),
+    binomialFill: tokenColor('--color-chart-binomial', 0.88),
+    excluded: tokenColor('--color-chart-excluded'),
+    excludedFill: tokenColor('--color-chart-excluded', 0.55),
+    normal: tokenColor('--color-chart-normal'),
+    normalArea: tokenColor('--color-chart-normal-area'),
+    cutoff: tokenColor('--color-chart-cutoff'),
+    grid: tokenColor('--color-chart-grid'),
+    axis: tokenColor('--color-line-strong'),
+    tick: tokenColor('--color-ink-faint'),
+    title: tokenColor('--color-ink-muted'),
+    ink: tokenColor('--color-ink'),
+    inkMuted: tokenColor('--color-ink-muted'),
+    surface: tokenColor('--color-surface'),
+    panel: tokenColor('--color-panel'),
+    panelRaised: tokenColor('--color-panel-raised'),
+  };
+}
+
+/** Ancho mínimo por barra antes de que la gráfica pida scroll horizontal. */
+const MIN_BAR_PX = 12;
+/** Reserva aproximada para el eje Y (marcas + título girado). */
+const Y_AXIS_RESERVE_PX = 56;
+
+/**
+ * El canvas vive en `.plot-sizer` dentro de `.plot-scroller` (overflow-x auto).
+ * Con pocas barras ocupa el 100 %; con muchas crece y aparece scroll solo en la gráfica.
+ */
+function applyPlotWidth(canvas: HTMLCanvasElement, barCount: number): void {
+  const sizer = canvas.parentElement;
+  if (!sizer) {
+    return;
+  }
+  const required = Math.ceil(Y_AXIS_RESERVE_PX + barCount * MIN_BAR_PX);
+  sizer.style.width = `max(100%, ${required}px)`;
+}
+
+/**
+ * Eje Y fijo: al desplazar la gráfica, una copia de la franja del eje se queda
+ * pegada a la izquierda para que las probabilidades sigan legibles.
+ */
+function createStickyAxisPlugin(canvas: HTMLCanvasElement, palette: ChartPalette): Plugin {
+  const scroller = canvas.parentElement?.parentElement ?? null;
+  const host = scroller?.parentElement ?? null;
+  let overlay: HTMLCanvasElement | null = null;
+
+  if (scroller && host) {
+    overlay = document.createElement('canvas');
+    overlay.className = 'plot-axis-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    host.appendChild(overlay);
+
+    const syncScrolled = () => {
+      host.dataset.scrolled = String(scroller.scrollLeft > 1);
+    };
+    scroller.addEventListener('scroll', syncScrolled, { passive: true });
+    syncScrolled();
+  }
+
+  return {
+    id: 'stickyYAxis',
+    afterRender(chart) {
+      if (!overlay || !scroller || !host || !chart.chartArea) {
+        return;
+      }
+      const ratio = chart.currentDevicePixelRatio || window.devicePixelRatio || 1;
+      const stripWidth = Math.ceil(chart.chartArea.left);
+      const height = chart.height;
+
+      overlay.style.width = `${stripWidth}px`;
+      overlay.style.height = `${height}px`;
+      overlay.width = Math.round(stripWidth * ratio);
+      overlay.height = Math.round(height * ratio);
+
+      const octx = overlay.getContext('2d');
+      if (!octx) {
+        return;
+      }
+      octx.fillStyle = palette.panel;
+      octx.fillRect(0, 0, overlay.width, overlay.height);
+      octx.drawImage(
+        chart.canvas,
+        0,
+        0,
+        overlay.width,
+        overlay.height,
+        0,
+        0,
+        overlay.width,
+        overlay.height
+      );
+      host.dataset.scrolled = String(scroller.scrollLeft > 1);
+    },
+  };
+}
+
 function formatCutoffTag(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
@@ -57,7 +177,7 @@ function drawRoundedRect(
   ctx.roundRect(x, y, width, height, radius);
 }
 
-function createCutoffPlugin(state: CutoffPluginState): Plugin {
+function createCutoffPlugin(state: CutoffPluginState, palette: ChartPalette): Plugin {
   return {
     id: 'activeCutoffLines',
     afterDatasetsDraw(chart) {
@@ -97,16 +217,17 @@ function createCutoffPlugin(state: CutoffPluginState): Plugin {
         const xPixel = xScale.getPixelForValue(bound.value);
 
         ctx.beginPath();
-        ctx.setLineDash([5, 4]);
+        // Con corrección: trazo largo; sin corrección: punteado fino (no solo color).
+        ctx.setLineDash(state.useCC ? [6, 4] : [2, 4]);
         ctx.lineWidth = 2;
-        ctx.strokeStyle = state.useCC ? '#0F172A' : '#E11D48';
+        ctx.strokeStyle = palette.cutoff;
         ctx.moveTo(xPixel, chartArea.top + 4);
         ctx.lineTo(xPixel, chartArea.bottom);
         ctx.stroke();
         ctx.setLineDash([]);
 
         const text = formatCutoffTag(bound.value);
-        ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+        ctx.font = `600 12px ${getFontStack('mono')}`;
         const textWidth = ctx.measureText(text).width;
         const padX = 7;
         const badgeW = textWidth + padX * 2;
@@ -125,11 +246,16 @@ function createCutoffPlugin(state: CutoffPluginState): Plugin {
           Math.min(chartArea.right - badgeW - 2, badgeX)
         );
 
-        drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 6);
-        ctx.fillStyle = state.useCC ? '#0F172A' : '#E11D48';
+        drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 4);
+        ctx.fillStyle = state.useCC ? palette.cutoff : palette.panelRaised;
         ctx.fill();
+        if (!state.useCC) {
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = palette.cutoff;
+          ctx.stroke();
+        }
 
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = state.useCC ? palette.surface : palette.ink;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(text, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
@@ -167,7 +293,27 @@ function computeVisibleDomain(
   };
 }
 
-function buildChartPayload(params: SimulationParams, result: ComparisonResult) {
+function niceAxis(rawMax: number): { yMax: number; yStep: number } {
+  const rough = rawMax / 5;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const yStep = [1, 2, 5, 10].map((f) => f * magnitude).find((s) => s >= rough) ?? 10 * magnitude;
+  return { yMax: Math.ceil(rawMax / yStep - 1e-9) * yStep, yStep };
+}
+
+function decimalsFor(step: number): number {
+  return Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+}
+
+/** Ejes a 12px; en lienzos anchos (proyector) suben a 14px. */
+function axisFontSize(width: number): number {
+  return width >= 1000 ? 14 : 12;
+}
+
+function buildChartPayload(
+  params: SimulationParams,
+  result: ComparisonResult,
+  palette: ChartPalette
+) {
   const { n, p, k, type } = params;
   const { mu, sigma, activeInterval } = result;
   const { viewMin, viewMax, intMin, intMax } = computeVisibleDomain(n, k, mu, sigma);
@@ -185,8 +331,8 @@ function buildChartPayload(params: SimulationParams, result: ComparisonResult) {
 
     const included = isOutcomeIncluded(x, k, type);
     barPoints.push({ x, y: prob });
-    barColors.push(included ? 'rgba(79, 70, 229, 0.78)' : 'rgba(148, 163, 184, 0.34)');
-    barBorders.push(included ? '#4338CA' : '#CBD5E1');
+    barColors.push(included ? palette.binomialFill : palette.excludedFill);
+    barBorders.push(included ? palette.binomial : palette.excluded);
   }
 
   const curvePoints: PointXY[] = [];
@@ -222,17 +368,21 @@ function buildChartPayload(params: SimulationParams, result: ComparisonResult) {
   }
 
   const peakNormal = normalPDF(mu, mu, sigma);
-  const yMax = Math.max(maxBarHeight, peakNormal, 0.02) * 1.18;
+  // Máximo redondeado a un paso "limpio" (1, 2 o 5 × 10^k): el último tick coincide con
+  // el tope del eje y no aparece un tick suelto pegado al anterior (0.20 / 0.21).
+  const { yMax, yStep } = niceAxis(Math.max(maxBarHeight, peakNormal, 0.02) * 1.12);
 
   return {
     viewMin,
     viewMax,
     yMax,
+    yStep,
     barPoints,
     barColors,
     barBorders,
     curvePoints,
     shadePoints,
+    barCount: barPoints.length,
   };
 }
 
@@ -251,7 +401,9 @@ export function createSimulatorChart(
     useCC: initialParams.useCC,
   };
 
-  const payload = buildChartPayload(initialParams, initialResult);
+  const palette = readChartPalette();
+  const payload = buildChartPayload(initialParams, initialResult, palette);
+  applyPlotWidth(canvas, payload.barCount);
 
   const barDataset: ChartDataset<'bar', PointXY[]> = {
     type: 'bar',
@@ -260,7 +412,7 @@ export function createSimulatorChart(
     backgroundColor: payload.barColors,
     borderColor: payload.barBorders,
     borderWidth: 1,
-    borderRadius: { topLeft: 3, topRight: 3, bottomLeft: 0, bottomRight: 0 },
+    borderRadius: { topLeft: 2, topRight: 2, bottomLeft: 0, bottomRight: 0 },
     grouped: false,
     categoryPercentage: 1.0,
     barPercentage: 1.0,
@@ -271,21 +423,22 @@ export function createSimulatorChart(
     type: 'line',
     label: 'Área Normal activa',
     data: payload.shadePoints,
-    borderColor: 'rgba(217, 119, 6, 0)',
+    borderColor: 'rgba(0, 0, 0, 0)',
     borderWidth: 0,
-    backgroundColor: 'rgba(245, 158, 11, 0.36)',
+    backgroundColor: palette.normalArea,
     fill: 'origin',
     pointRadius: 0,
     pointHoverRadius: 0,
     tension: 0.2,
-    order: 2,
+    // Detrás de las barras: el marfil de la binomial no se tiñe de cian.
+    order: 4,
   };
 
   const curveDataset: ChartDataset<'line', PointXY[]> = {
     type: 'line',
     label: 'Curva Normal N(μ, σ²)',
     data: payload.curvePoints,
-    borderColor: '#D97706',
+    borderColor: palette.normal,
     borderWidth: 2.6,
     pointRadius: 0,
     pointHoverRadius: 0,
@@ -293,6 +446,12 @@ export function createSimulatorChart(
     tension: 0.2,
     order: 1,
   };
+
+  const monoFont = getFontStack('mono');
+  let yDecimals = decimalsFor(payload.yStep);
+  // Tamaño de los ejes según el ancho real del lienzo (se recalcula al redimensionar).
+  let axisSize = axisFontSize(canvas.parentElement?.clientWidth ?? canvas.clientWidth);
+  const sansFont = getFontStack('sans');
 
   const chart = new Chart(canvas, {
     type: 'bar',
@@ -302,6 +461,9 @@ export function createSimulatorChart(
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      onResize: (_chart, size) => {
+        axisSize = axisFontSize(size.width);
+      },
       animation: false,
       normalized: true,
       interaction: {
@@ -315,18 +477,22 @@ export function createSimulatorChart(
         },
         tooltip: {
           filter: (item) => item.datasetIndex === 0,
-          backgroundColor: '#0F172A',
+          backgroundColor: palette.panelRaised,
+          borderColor: palette.axis,
+          borderWidth: 1,
+          titleColor: palette.ink,
+          bodyColor: palette.inkMuted,
           titleFont: {
-            family: '"JetBrains Mono", ui-monospace, monospace',
+            family: monoFont,
             size: 12,
             weight: 'bold',
           },
           bodyFont: {
-            family: '"JetBrains Mono", ui-monospace, monospace',
+            family: monoFont,
             size: 12,
           },
           padding: 10,
-          cornerRadius: 8,
+          cornerRadius: 4,
           callbacks: {
             title: (items) => {
               const first = items[0];
@@ -346,20 +512,17 @@ export function createSimulatorChart(
           min: payload.viewMin,
           max: payload.viewMax,
           grid: {
-            color: 'rgba(148, 163, 184, 0.18)',
+            color: palette.grid,
           },
           border: {
-            color: '#CBD5E1',
+            color: palette.axis,
           },
           ticks: {
-            color: '#334155',
+            color: palette.tick,
             maxRotation: 0,
             autoSkip: true,
             autoSkipPadding: 14,
-            font: {
-              family: '"JetBrains Mono", ui-monospace, monospace',
-              size: 11,
-            },
+            font: () => ({ family: monoFont, size: axisSize }),
             callback(value) {
               const num = typeof value === 'number' ? value : Number(value);
               return Number.isInteger(num) ? String(num) : null;
@@ -368,12 +531,8 @@ export function createSimulatorChart(
           title: {
             display: true,
             text: 'Número de éxitos (x)',
-            color: '#475569',
-            font: {
-              family: '"Inter", system-ui, sans-serif',
-              size: 12,
-              weight: 600,
-            },
+            color: palette.title,
+            font: () => ({ family: sansFont, size: axisSize, weight: 600 }),
           },
         },
         y: {
@@ -381,37 +540,30 @@ export function createSimulatorChart(
           min: 0,
           max: payload.yMax,
           grid: {
-            color: 'rgba(148, 163, 184, 0.18)',
+            color: palette.grid,
           },
           border: {
-            color: '#CBD5E1',
+            color: palette.axis,
           },
           ticks: {
-            color: '#334155',
-            maxTicksLimit: 6,
-            font: {
-              family: '"JetBrains Mono", ui-monospace, monospace',
-              size: 11,
-            },
+            color: palette.tick,
+            stepSize: payload.yStep,
+            font: () => ({ family: monoFont, size: axisSize }),
             callback(value) {
               const num = typeof value === 'number' ? value : Number(value);
-              return num.toFixed(2);
+              return num.toFixed(yDecimals);
             },
           },
           title: {
             display: true,
             text: 'Probabilidad / Densidad',
-            color: '#475569',
-            font: {
-              family: '"Inter", system-ui, sans-serif',
-              size: 12,
-              weight: 600,
-            },
+            color: palette.title,
+            font: () => ({ family: sansFont, size: axisSize, weight: 600 }),
           },
         },
       },
     },
-    plugins: [createCutoffPlugin(pluginState)],
+    plugins: [createCutoffPlugin(pluginState, palette), createStickyAxisPlugin(canvas, palette)],
   });
 
   return {
@@ -419,7 +571,8 @@ export function createSimulatorChart(
       pluginState.interval = result.activeInterval;
       pluginState.useCC = params.useCC;
 
-      const next = buildChartPayload(params, result);
+      const next = buildChartPayload(params, result, palette);
+      applyPlotWidth(canvas, next.barCount);
 
       const dsBar = chart.data.datasets[0] as ChartDataset<'bar', PointXY[]>;
       dsBar.data = next.barPoints;
@@ -439,6 +592,10 @@ export function createSimulatorChart(
 
       if (chart.options.scales?.y) {
         chart.options.scales.y.max = next.yMax;
+        if (chart.options.scales.y.ticks) {
+          (chart.options.scales.y.ticks as { stepSize?: number }).stepSize = next.yStep;
+        }
+        yDecimals = decimalsFor(next.yStep);
       }
 
       chart.update('none');
