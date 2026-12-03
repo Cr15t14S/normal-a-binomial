@@ -45,7 +45,7 @@ const ICON_CROSS =
   '<svg class="size-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>';
 
 const USER_STATE_KEY = 'binomial_user_state';
-const COOLDOWN_SECONDS = 30;
+const COOLDOWN_SECONDS = 10;
 const COOLDOWN_MS = COOLDOWN_SECONDS * 1000;
 
 interface RoundHistoryEntry {
@@ -156,6 +156,7 @@ export function initLanzarApp(): void {
   const r1SellosVal = getRequiredElement<HTMLElement>('r1-sellos-val');
   const cooldownBanner = getRequiredElement<HTMLElement>('cooldown-banner');
   const cooldownText = getRequiredElement<HTMLElement>('cooldown-text');
+  const cooldownLive = getRequiredElement<HTMLElement>('cooldown-live');
   const btnStartRound2 = getRequiredElement<HTMLButtonElement>('btn-start-round2');
 
   const finalLastContribution = getRequiredElement<HTMLElement>('final-last-contribution');
@@ -498,6 +499,8 @@ export function initLanzarApp(): void {
   }
 
   function renderRound1SummaryView(animateEntrance: boolean): void {
+    let lastAnnouncedSecs: number | null = null;
+    cooldownLive.textContent = '';
     clearCooldownInterval();
     updateHeaderPill('cooldown');
 
@@ -516,6 +519,13 @@ export function initLanzarApp(): void {
       if (remainingMs > 0) {
         const secs = Math.ceil(remainingMs / 1000);
         cooldownText.textContent = `Podrás iniciar tu Ronda 2 en ${secs}s...`;
+        // El lector de pantalla oye la cuenta solo en 10 y 5 s (no cada segundo).
+        if (secs === 10 || secs === 5) {
+          if (lastAnnouncedSecs !== secs) {
+            lastAnnouncedSecs = secs;
+            cooldownLive.textContent = `Podrás iniciar tu Ronda 2 en ${secs} segundos.`;
+          }
+        }
         cooldownBanner.className =
           'mt-4 flex items-center justify-center gap-2 rounded-xl border border-line-strong bg-panel-raised px-4 py-3 text-xs font-semibold text-ink';
         btnStartRound2.disabled = true;
@@ -533,6 +543,9 @@ export function initLanzarApp(): void {
           'mt-4 flex items-center justify-center gap-2 rounded-xl border border-ink bg-panel-raised px-4 py-3 text-xs font-semibold text-ink';
 
         const wasDisabled = btnStartRound2.disabled;
+        if (wasDisabled) {
+          cooldownLive.textContent = 'Tu segunda ronda ya está disponible.';
+        }
         btnStartRound2.disabled = false;
         btnStartRound2.className =
           'mt-4 min-h-14 w-full cursor-pointer rounded-md border-2 border-transparent bg-ink px-5 text-sm font-semibold text-surface transition-colors hover:bg-ink-muted active:scale-[0.99]';

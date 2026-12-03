@@ -19,7 +19,8 @@ const {
 const caraUrl = withBase(caraPath);
 const selloUrl = withBase(selloPath);
 
-const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
+// 13 discos de canto: mismo grosor total que antes (±4.2) con paso de 0.7 para que el canto sea continuo.
+const edgeOffsets = Array.from({ length: 13 }, (_, i) => Number(((i - 6) * 0.7).toFixed(2)));
 ---
 
 <div id="coin-scene" class="coin-scene relative flex flex-col items-center justify-center select-none">
@@ -44,7 +45,7 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
           width="160"
           height="160"
           draggable="false"
-          class="h-full w-full rounded-full object-contain drop-shadow-xs"
+          class="h-full w-full rounded-full object-contain"
         />
       </div>
 
@@ -55,9 +56,14 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
           width="160"
           height="160"
           draggable="false"
-          class="h-full w-full rounded-full object-contain drop-shadow-xs"
+          class="h-full w-full rounded-full object-contain"
         />
       </div>
+
+      <!-- Reflejos: capas 3D propias, justo sobre cada cara, con su propio backface-visibility.
+           Si fueran hijos de la cara, Chrome dejaría de ocultar la cara que mira hacia atrás. -->
+      <div class="coin-sheen-clip coin-sheen-front" aria-hidden="true"><div class="coin-sheen" data-coin-sheen></div></div>
+      <div class="coin-sheen-clip coin-sheen-back" aria-hidden="true"><div class="coin-sheen" data-coin-sheen></div></div>
     </div>
   </div>
 
@@ -65,7 +71,9 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
     id="coin-shadow"
     aria-hidden="true"
     class="coin-shadow rounded-full"
-  ></div>
+  >
+    <div class="coin-contact" data-coin-contact></div>
+  </div>
 </div>
 
 <style>
@@ -75,9 +83,12 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
   .coin-scene {
     --coin-size: clamp(11rem, min(78vw, 35dvh), 24rem);
     --coin-u: calc(var(--coin-size) / 144);
-    --coin-edge-color: #D97706;
-    --coin-edge-highlight: #FDE047;
-    --coin-edge-shadow: #92400E;
+    /* Metal: plata del aro, oro desaturado del núcleo (objeto físico, no una señal del semáforo). */
+    --coin-silver: #C9CED2;
+    --coin-gold: #C2A86B;
+    --coin-edge-hi: color-mix(in oklab, var(--coin-silver), white 28%);
+    --coin-edge-lo: color-mix(in oklab, color-mix(in oklab, var(--coin-silver) 78%, var(--coin-gold)), black 46%);
+    --coin-reed: 2deg; /* ancho de cada estría */
     perspective: calc(var(--coin-size) * 6.6);
   }
 
@@ -118,15 +129,18 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
     }
   }
 
+  /* will-change lo pone el animador solo mientras dura una tirada. */
   .coin-rig,
   .coin-rotor {
     transform-style: preserve-3d;
-    will-change: transform;
   }
 
   .coin-rig {
     width: var(--coin-size);
     height: var(--coin-size);
+    /* Transform 3D estático (no will-change): mantiene la capa compuesta en reposo, y sin ella
+       Chrome ordena mal las caras (se ve la frontal espejada). Al soltar, GSAP vuelve a este valor. */
+    transform: translateZ(0);
   }
 
   .coin-rotor {
@@ -134,15 +148,14 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
     height: 100%;
   }
 
+  /* Canto estriado: tonos alternos alrededor del disco; al girar se ven como estrías verticales. */
   .coin-edge-layer {
-    inset: calc(var(--coin-u) * 2);
-    background: linear-gradient(
-      135deg,
-      var(--coin-edge-highlight) 0%,
-      var(--coin-edge-color) 48%,
-      var(--coin-edge-shadow) 100%
+    inset: var(--coin-u);
+    background: repeating-conic-gradient(
+      from 0deg,
+      var(--coin-edge-hi) 0deg var(--coin-reed),
+      var(--coin-edge-lo) var(--coin-reed) calc(var(--coin-reed) * 2)
     );
-    border: 1px solid rgba(120, 53, 15, 0.35);
   }
 
   .coin-face {
@@ -158,18 +171,68 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
     transform: rotateX(180deg) translateZ(calc(var(--coin-u) * 5.5));
   }
 
+  /* Sombra sin efectos de desenfoque: el degradado ya viene suavizado; solo se anima transform y opacity. */
   .coin-shadow {
+    position: relative;
     width: calc(var(--coin-size) * 0.78);
     height: calc(var(--coin-size) * 0.1);
     margin-top: calc(var(--coin-size) * 0.08);
     background: radial-gradient(
       ellipse at center,
-      rgba(0, 0, 0, 0.55) 0%,
-      rgba(0, 0, 0, 0.22) 55%,
+      rgba(0, 0, 0, 0.5) 0%,
+      rgba(0, 0, 0, 0.3) 34%,
+      rgba(0, 0, 0, 0.12) 62%,
       rgba(0, 0, 0, 0) 100%
     );
-    filter: blur(calc(var(--coin-u) * 4px));
     opacity: 0.85;
-    will-change: transform, opacity, filter;
+  }
+  /* Sombra de contacto: más pequeña y oscura; vive dentro de la sombra y se anima aparte. */
+  .coin-contact {
+    position: absolute;
+    left: 24%;
+    top: 18%;
+    width: 52%;
+    height: 64%;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0.8) 0%,
+      rgba(0, 0, 0, 0.45) 50%,
+      rgba(0, 0, 0, 0) 100%
+    );
+  }
+
+  /* Reflejo de luz sobre cada cara. El recorte es estático; el reflejo se mueve con transform. */
+  .coin-sheen-clip {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 9999px;
+    pointer-events: none;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .coin-sheen-front {
+    transform: translateZ(calc(var(--coin-u) * 5.65));
+  }
+  .coin-sheen-back {
+    transform: rotateX(180deg) translateZ(calc(var(--coin-u) * 5.65));
+  }
+  .coin-sheen {
+    position: absolute;
+    left: -60%;
+    top: 38%;
+    width: 220%;
+    height: 24%;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.16) 30%,
+      rgba(255, 255, 255, 0.5) 50%,
+      rgba(255, 255, 255, 0.16) 70%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    /* Posición neutra con la moneda quieta (la misma que el animador calcula con t = 0). */
+    transform: translateY(calc(var(--coin-size) * -0.5)) rotate(24deg);
+    opacity: 0.5;
   }
 </style>
