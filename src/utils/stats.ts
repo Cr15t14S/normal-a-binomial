@@ -1,3 +1,5 @@
+import { ROUND_SIZE } from '../config/round';
+
 export type ProbabilityType = 'eq' | 'lte' | 'lt' | 'gte' | 'gt';
 
 export interface SimulationParams {
@@ -424,15 +426,15 @@ export function computeEmpiricalStats(
   type: ProbabilityType
 ): EmpiricalStats {
   const totalRounds = rounds.length;
-  const totalFlips = totalRounds * 20;
-  const frequencies = new Array<number>(21).fill(0);
+  const totalFlips = totalRounds * ROUND_SIZE;
+  const frequencies = new Array<number>(ROUND_SIZE + 1).fill(0);
 
   if (totalRounds === 0) {
     return {
       totalRounds: 0,
       totalFlips: 0,
       frequencies,
-      relativeFrequencies: new Array<number>(21).fill(0),
+      relativeFrequencies: new Array<number>(ROUND_SIZE + 1).fill(0),
       empiricalMean: 0,
       empiricalStdDev: 0,
       matchingRounds: 0,
@@ -444,7 +446,7 @@ export function computeEmpiricalStats(
   let matchingRounds = 0;
 
   for (const round of rounds) {
-    const c = Math.min(20, Math.max(0, Math.round(round.caras)));
+    const c = Math.min(ROUND_SIZE,Math.max(0, Math.round(round.caras)));
     frequencies[c] += 1;
     sumCaras += c;
     if (isOutcomeIncluded(c, k, type)) {
