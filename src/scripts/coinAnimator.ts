@@ -5,6 +5,8 @@ export interface CoinAnimator {
   animateSingleFlip: (result: CoinFace) => Promise<void>;
   animateBurstFlip: (finalResult: CoinFace) => Promise<void>;
   resetToFace: (face?: CoinFace) => void;
+  /** Segmento de tirada de duración fija, para anidar en la línea de tiempo maestra de la ronda. */
+  buildFlipSegment: (result: CoinFace, duration: number) => gsap.core.Timeline;
 }
 
 function computeNextRotationX(
@@ -28,6 +30,12 @@ export function createCoinAnimator(
   let activeTimeline: gsap.core.Timeline | null = null;
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /** La moneda se mide en cada tirada: --coin-size cambia con la ventana. u = tamaño / 144 (moneda original). */
+  function measure(): { size: number; u: number } {
+    const size = rigEl.offsetHeight || 144;
+    return { size, u: size / 144 };
+  }
+
   function killActive(): void {
     if (activeTimeline) {
       activeTimeline.kill();
@@ -48,13 +56,15 @@ export function createCoinAnimator(
               resolve();
             },
           });
+          // Sin escala ni giro: la moneda se funde, cambia de cara y vuelve.
           activeTimeline
-            .to(rigEl, { scale: 1.05, duration: 0.1, ease: 'power1.out' })
+            .to(rigEl, { opacity: 0.55, duration: 0.1, ease: 'power1.out' })
             .set(rotorEl, { rotationX: currentRotX })
-            .to(rigEl, { scale: 1, duration: 0.1, ease: 'power1.in' });
+            .to(rigEl, { opacity: 1, duration: 0.1, ease: 'power1.in' });
         });
       }
 
+      const { size, u } = measure();
       const nextRotX = computeNextRotationX(currentRotX, result, 4);
       currentRotX = nextRotX;
 
@@ -72,7 +82,7 @@ export function createCoinAnimator(
           .to(
             rigEl,
             {
-              y: -82,
+              y: -size * 0.3,
               scale: 1.15,
               duration: 0.27,
               ease: 'power2.out',
@@ -85,7 +95,7 @@ export function createCoinAnimator(
               scaleX: 0.48,
               scaleY: 0.48,
               opacity: 0.24,
-              filter: 'blur(8px)',
+              filter: `blur(${8 * u}px)`,
               duration: 0.27,
               ease: 'power2.out',
             },
@@ -126,7 +136,7 @@ export function createCoinAnimator(
               scaleX: 1.05,
               scaleY: 1.05,
               opacity: 0.92,
-              filter: 'blur(3px)',
+              filter: `blur(${3 * u}px)`,
               duration: 0.26,
               ease: 'power2.in',
             },
@@ -145,7 +155,7 @@ export function createCoinAnimator(
           .to(
             rigEl,
             {
-              y: -9,
+              y: -size * 0.03,
               scale: 1.02,
               duration: 0.06,
               ease: 'power1.out',
@@ -179,7 +189,7 @@ export function createCoinAnimator(
               scaleX: 1,
               scaleY: 1,
               opacity: 0.85,
-              filter: 'blur(4px)',
+              filter: `blur(${4 * u}px)`,
               duration: 0.06,
               ease: 'power1.in',
             },
@@ -207,6 +217,7 @@ export function createCoinAnimator(
         });
       }
 
+      const { size, u } = measure();
       const nextRotX = computeNextRotationX(currentRotX, finalResult, 8);
       currentRotX = nextRotX;
 
@@ -224,7 +235,7 @@ export function createCoinAnimator(
           .to(
             rigEl,
             {
-              y: -102,
+              y: -size * 0.38,
               scale: 1.22,
               duration: 0.38,
               ease: 'power2.out',
@@ -237,7 +248,7 @@ export function createCoinAnimator(
               scaleX: 0.42,
               scaleY: 0.42,
               opacity: 0.2,
-              filter: 'blur(9px)',
+              filter: `blur(${9 * u}px)`,
               duration: 0.38,
               ease: 'power2.out',
             },
@@ -278,7 +289,7 @@ export function createCoinAnimator(
               scaleX: 1.08,
               scaleY: 1.08,
               opacity: 0.95,
-              filter: 'blur(3px)',
+              filter: `blur(${3 * u}px)`,
               duration: 0.38,
               ease: 'power2.in',
             },
@@ -297,7 +308,7 @@ export function createCoinAnimator(
           .to(
             rigEl,
             {
-              y: -12,
+              y: -size * 0.04,
               scale: 1.03,
               duration: 0.07,
               ease: 'power1.out',
@@ -331,7 +342,7 @@ export function createCoinAnimator(
               scaleX: 1,
               scaleY: 1,
               opacity: 0.85,
-              filter: 'blur(4px)',
+              filter: `blur(${4 * u}px)`,
               duration: 0.07,
               ease: 'power1.in',
             },
@@ -340,16 +351,47 @@ export function createCoinAnimator(
       });
     },
 
+    buildFlipSegment(result: CoinFace, duration: number): gsap.core.Timeline {
+      killActive();
+      const seg = gsap.timeline();
+
+      if (prefersReducedMotion) {
+        // Sin movimiento: la moneda se funde y cambia de cara; el segmento ocupa su tiempo.
+        currentRotX = result === 'C' ? 0 : 180;
+        seg
+          .to(rigEl, { opacity: 0.55, duration: duration * 0.35, ease: 'power1.out' }, 0)
+          .set(rotorEl, { rotationX: currentRotX }, duration * 0.35)
+          .to(rigEl, { opacity: 1, duration: duration * 0.35, ease: 'power1.in' }, duration * 0.35)
+          .to({}, { duration }, 0);
+        return seg;
+      }
+
+      const { size } = measure();
+      const half = duration / 2;
+      const nextRotX = computeNextRotationX(currentRotX, result, 2);
+      currentRotX = nextRotX;
+
+      // Solo transform y opacity; el blur de la sombra se omite a propósito en el ritmo rápido.
+      seg
+        .to(rigEl, { y: -size * 0.16, scale: 1.06, duration: half, ease: 'power2.out' }, 0)
+        .to(rigEl, { y: 0, scale: 1, duration: half, ease: 'power2.in' }, half)
+        .to(rotorEl, { rotationX: nextRotX, duration, ease: 'power1.inOut' }, 0)
+        .to(shadowEl, { scaleX: 0.62, scaleY: 0.62, opacity: 0.35, duration: half, ease: 'power2.out' }, 0)
+        .to(shadowEl, { scaleX: 1, scaleY: 1, opacity: 0.85, duration: half, ease: 'power2.in' }, half);
+      return seg;
+    },
+
     resetToFace(face: CoinFace = 'C'): void {
       killActive();
+      const { u } = measure();
       currentRotX = face === 'C' ? 0 : 180;
-      gsap.set(rigEl, { y: 0, scale: 1 });
+      gsap.set(rigEl, { y: 0, scale: 1, opacity: 1 });
       gsap.set(rotorEl, { rotationX: currentRotX, rotationZ: 0 });
       gsap.set(shadowEl, {
         scaleX: 1,
         scaleY: 1,
         opacity: 0.85,
-        filter: 'blur(4px)',
+        filter: `blur(${4 * u}px)`,
       });
     },
   };
