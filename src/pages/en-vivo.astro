@@ -1,0 +1,515 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Experimento Colectivo en Vivo (n = 20)"
+  description="Dashboard proyectable en tiempo real para comparar las rondas empíricas del salón con la distribución Binomial B(20, 0.5) y su aproximación Normal."
+>
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-7">
+    <header
+      data-live-entrance
+      class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+    >
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h1 class="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+          Experimento Colectivo en Vivo
+        </h1>
+
+        <span class="rounded-lg bg-primary/12 px-2.5 py-1 font-mono text-xs font-bold text-primary ring-1 ring-inset ring-primary/25 sm:text-sm">
+          B(20, 0.5)
+        </span>
+
+        <span class="inline-flex items-center gap-2 rounded-full bg-valid/15 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-inset ring-valid/35">
+          <span class="relative flex h-2.5 w-2.5">
+            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-valid opacity-75"></span>
+            <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-valid"></span>
+          </span>
+          En vivo
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btn-open-qr-modal"
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-indigo-700 sm:text-sm"
+        >
+          <span>QR Grande</span>
+        </button>
+
+        <button
+          id="btn-simulate-50"
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-primary/45 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+        >
+          <span id="btn-simulate-label">+50 rondas (Respaldo)</span>
+        </button>
+
+        <button
+          id="btn-export-csv"
+          type="button"
+          disabled
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-primary/45 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"
+        >
+          <span>Descargar CSV</span>
+        </button>
+
+        <button
+          id="btn-reset-rounds"
+          type="button"
+          class="inline-flex cursor-pointer items-center rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-xs font-semibold text-slate-500 transition-colors hover:border-alert/40 hover:bg-alert/8 hover:text-alert sm:text-sm"
+        >
+          Reiniciar
+        </button>
+      </div>
+    </header>
+
+    <section
+      aria-label="Indicadores principales en tiempo real"
+      class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"
+    >
+      <article
+        id="kpi-rounds-card"
+        data-live-entrance
+        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+      >
+        <p class="text-xs font-bold tracking-wide text-slate-500 uppercase">
+          Rondas acumuladas (N)
+        </p>
+        <p id="kpi-total-rounds" class="mt-1.5 font-mono text-3xl font-extrabold text-primary sm:text-4xl">
+          0
+        </p>
+        <p class="mt-1 font-mono text-xs text-slate-500">experimentos de n = 20</p>
+      </article>
+
+      <article
+        data-live-entrance
+        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+      >
+        <p class="text-xs font-bold tracking-wide text-slate-500 uppercase">
+          Lanzamientos totales
+        </p>
+        <p id="kpi-total-flips" class="mt-1.5 font-mono text-3xl font-extrabold text-ink sm:text-4xl">
+          0
+        </p>
+        <p class="mt-1 font-mono text-xs text-slate-500">N × 20 monedas</p>
+      </article>
+
+      <article
+        data-live-entrance
+        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+      >
+        <div class="flex items-center justify-between gap-1">
+          <p class="text-xs font-bold tracking-wide text-slate-500 uppercase">
+            Media (x̄ vs μ)
+          </p>
+          <span id="kpi-mean-diff" class="font-mono text-xs font-semibold text-slate-400">
+            Esperando datos
+          </span>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2.5">
+          <span id="kpi-emp-mean" class="font-mono text-3xl font-extrabold text-ink sm:text-4xl">
+            —
+          </span>
+          <span class="font-mono text-sm font-semibold text-slate-500">
+            / μ = 10.00
+          </span>
+        </div>
+        <p class="mt-1 font-mono text-xs text-slate-500">Caras promedio por ronda</p>
+      </article>
+
+      <article
+        data-live-entrance
+        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+      >
+        <div class="flex items-center justify-between gap-1">
+          <p class="text-xs font-bold tracking-wide text-slate-500 uppercase">
+            Desviación (s vs σ)
+          </p>
+          <span id="kpi-std-diff" class="font-mono text-xs font-semibold text-slate-400">
+            Esperando datos
+          </span>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2.5">
+          <span id="kpi-emp-std" class="font-mono text-3xl font-extrabold text-ink sm:text-4xl">
+            —
+          </span>
+          <span class="font-mono text-sm font-semibold text-slate-500">
+            / σ = 2.24
+          </span>
+        </div>
+        <p class="mt-1 font-mono text-xs text-slate-500">dispersión muestral vs √5</p>
+      </article>
+    </section>
+
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div class="flex flex-col gap-4 lg:col-span-8">
+        <section
+          data-live-entrance
+          aria-label="Histograma empírico del salón y curva Normal teórica"
+          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+        >
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 font-mono text-sm font-bold text-ink sm:text-base">
+              <span id="live-discrete-expr" class="rounded-lg bg-primary/10 px-2.5 py-1 text-primary">
+                P(X ≤ 12)
+              </span>
+              <span class="text-slate-400">≈</span>
+              <span id="live-normal-expr" class="rounded-lg bg-amber-500/15 px-2.5 py-1 text-amber-800">
+                P(Y ≤ 12.5)
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <span class="text-xs font-bold text-slate-700">
+                Mostrar puntos Binomial exacta
+              </span>
+              <button
+                id="toggle-exact-points"
+                type="button"
+                role="switch"
+                aria-checked="false"
+                aria-label="Mostrar u ocultar puntos de la distribución Binomial exacta"
+                class="relative inline-flex h-6 w-10.5 shrink-0 cursor-pointer items-center rounded-full bg-slate-300 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <span
+                  id="toggle-exact-thumb"
+                  class="inline-block h-4.5 w-4.5 translate-x-0.5 rounded-full bg-white shadow-xs transition-transform"
+                ></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mb-3 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-3 w-3 rounded-xs bg-primary/80"></span>
+              Salón (incluida)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-3 w-3 rounded-xs bg-slate-300"></span>
+              Salón (excluida)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-0.5 w-4 bg-amber-600"></span>
+              Normal N(10, 2.24)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-3 w-3 rounded-xs bg-amber-500/40 ring-1 ring-amber-600/50"></span>
+              Área normal activa
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-valid ring-1 ring-emerald-900"></span>
+              Puntos B(20, 0.5)
+            </span>
+          </div>
+
+          <div class="relative h-92 w-full sm:h-116">
+            <canvas id="live-collective-canvas"></canvas>
+
+            <div
+              id="empty-chart-overlay"
+              title="Haz clic para ampliar el código QR"
+              class="absolute inset-0 z-10 flex cursor-pointer items-center justify-center rounded-xl bg-white/78 p-4 backdrop-blur-[2px]"
+            >
+              <div class="flex flex-col items-center rounded-2xl border-2 border-primary/30 bg-white px-6 py-5 text-center shadow-md">
+                <canvas
+                  id="qr-canvas-empty"
+                  width="148"
+                  height="148"
+                  class="rounded-lg border border-slate-200 p-1"
+                ></canvas>
+                <p class="mt-3 text-sm font-extrabold text-ink sm:text-base">
+                  Esperando la primera ronda del salón...
+                </p>
+                <p class="mt-1 font-mono text-xs font-semibold text-primary">
+                  Escanea o toca para ampliar el QR
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="flex flex-col gap-4 lg:col-span-4">
+        <button
+          id="qr-side-card"
+          type="button"
+          class="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-all hover:border-primary/50"
+          data-live-entrance
+        >
+          <canvas
+            id="qr-canvas-side"
+            width="96"
+            height="96"
+            class="shrink-0 rounded-xl border border-slate-200 p-1"
+          ></canvas>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold tracking-wide text-primary uppercase">
+                Participa desde tu celular
+              </span>
+              <span class="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary group-hover:bg-primary group-hover:text-white transition-colors">
+                Ampliar
+              </span>
+            </div>
+            <p
+              id="qr-short-url"
+              class="mt-1.5 truncate font-mono text-xs font-bold text-ink"
+            >
+              localhost:4321/normal-a-binomial/lanzar
+            </p>
+            <p class="mt-1 text-xs text-slate-500">
+              2 rondas de n = 20 lanzamientos por estudiante
+            </p>
+          </div>
+        </button>
+
+        <article
+          data-live-entrance
+          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
+              Verificación en el banco de datos
+            </h2>
+          </div>
+
+          <div class="mt-2.5 flex flex-wrap gap-1.5">
+            <span class="inline-flex items-center rounded-full bg-valid/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-valid/35">
+              n·p = 10 ≥ 5 ✓
+            </span>
+            <span class="inline-flex items-center rounded-full bg-valid/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-valid/35">
+              n·(1−p) = 10 ≥ 5 ✓
+            </span>
+          </div>
+
+          <div class="mt-3.5 space-y-3 border-t border-slate-100 pt-3">
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label for="live-slider-k" class="text-xs font-bold text-ink">
+                  Corte de caras (<span class="font-mono text-primary">k</span>)
+                </label>
+                <output
+                  id="live-badge-k"
+                  for="live-slider-k"
+                  class="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white"
+                >
+                  12
+                </output>
+              </div>
+              <input
+                id="live-slider-k"
+                type="range"
+                min="0"
+                max="20"
+                step="1"
+                value="12"
+                class="sim-slider w-full"
+              />
+            </div>
+
+            <div
+              role="group"
+              aria-label="Desigualdad del evento"
+              class="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1"
+            >
+              <button
+                type="button"
+                data-live-prob-type="eq"
+                aria-pressed="false"
+                class="cursor-pointer rounded-lg py-1 font-mono text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/70"
+              >
+                =
+              </button>
+              <button
+                type="button"
+                data-live-prob-type="lte"
+                aria-pressed="true"
+                class="cursor-pointer rounded-lg bg-primary py-1 font-mono text-xs font-bold text-white shadow-xs transition-colors"
+              >
+                ≤
+              </button>
+              <button
+                type="button"
+                data-live-prob-type="lt"
+                aria-pressed="false"
+                class="cursor-pointer rounded-lg py-1 font-mono text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/70"
+              >
+                &lt;
+              </button>
+              <button
+                type="button"
+                data-live-prob-type="gte"
+                aria-pressed="false"
+                class="cursor-pointer rounded-lg py-1 font-mono text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/70"
+              >
+                ≥
+              </button>
+              <button
+                type="button"
+                data-live-prob-type="gt"
+                aria-pressed="false"
+                class="cursor-pointer rounded-lg py-1 font-mono text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/70"
+              >
+                &gt;
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-ink">Corrección ±0.5</span>
+                <span
+                  id="live-badge-cc"
+                  class="rounded-md bg-primary/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary"
+                >
+                  ACTIVA
+                </span>
+              </div>
+              <button
+                id="live-toggle-cc"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="Activar o desactivar corrección por continuidad"
+                class="relative inline-flex h-6 w-10.5 shrink-0 cursor-pointer items-center rounded-full bg-primary transition-colors"
+              >
+                <span
+                  id="live-toggle-cc-thumb"
+                  class="inline-block h-4.5 w-4.5 translate-x-4.5 rounded-full bg-white shadow-xs transition-transform"
+                ></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-3.5 flex flex-col gap-2">
+            <div class="rounded-xl bg-slate-900 px-3 py-2 text-white">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-indigo-200">Empírica del salón</span>
+                <span id="live-emp-frac" class="font-mono text-[11px] font-semibold text-slate-300">
+                  0 / 0 rondas
+                </span>
+              </div>
+              <p id="live-emp-pct" class="mt-0.5 font-mono text-lg font-extrabold text-white">
+                —
+              </p>
+            </div>
+
+            <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <span class="text-xs font-bold text-slate-700">Binomial exacta B(20, 0.5)</span>
+              <span id="live-binom-pct" class="font-mono text-base font-extrabold text-emerald-700">
+                86.84%
+              </span>
+            </div>
+
+            <div
+              id="row-live-cc"
+              class="rounded-xl border-2 border-primary bg-primary/6 px-3 py-2 transition-colors"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-ink">Normal con CC (±0.5)</span>
+                <span
+                  id="live-cc-err"
+                  class="rounded-md bg-primary/12 px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary"
+                >
+                  |Δ exacta|: 0.02%
+                </span>
+              </div>
+              <div class="mt-0.5 flex items-baseline justify-between gap-2">
+                <span id="live-cc-pct" class="font-mono text-base font-extrabold text-primary">
+                  86.82%
+                </span>
+                <span id="live-cc-meta" class="truncate font-mono text-[11px] font-semibold text-slate-600">
+                  P(Y ≤ 12.5) · Z = 1.12
+                </span>
+              </div>
+            </div>
+
+            <div
+              id="row-live-nocc"
+              class="rounded-xl border border-slate-200 bg-slate-50/75 px-3 py-2 opacity-85 transition-colors"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-ink">Normal sin corrección</span>
+                <span
+                  id="live-nocc-err"
+                  class="rounded-md bg-alert/12 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-800"
+                >
+                  |Δ exacta|: 5.40%
+                </span>
+              </div>
+              <p id="live-nocc-pct" class="mt-0.5 font-mono text-base font-extrabold text-ink">
+                81.45%
+              </p>
+            </div>
+          </div>
+        </article>
+
+        <article
+          data-live-entrance
+          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+        >
+          <div class="mb-2.5 flex items-center justify-between">
+            <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
+              Últimas rondas recibidas
+            </h2>
+            <span class="font-mono text-[11px] text-slate-400">máx. 4</span>
+          </div>
+
+          <ul id="recent-rounds-feed" class="flex flex-col gap-1.5"></ul>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <div
+    id="qr-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="qr-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4"
+  >
+    <div
+      id="qr-modal-backdrop"
+      class="absolute inset-0 bg-slate-950/75 backdrop-blur-xs"
+    ></div>
+
+    <div
+      id="qr-modal-dialog"
+      class="relative z-10 flex w-full max-w-lg flex-col items-center rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl sm:p-8"
+    >
+      <button
+        id="btn-close-qr-modal"
+        type="button"
+        aria-label="Cerrar código QR"
+        class="absolute top-4 right-4 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 font-mono text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
+      >
+        ✕
+      </button>
+
+      <span class="rounded-full bg-primary/12 px-3 py-1 font-mono text-xs font-bold text-primary uppercase">
+        Experimento en Vivo · n = 20
+      </span>
+
+      <h2 id="qr-modal-title" class="mt-2 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+        Escanea para lanzar tu moneda
+      </h2>
+
+      <div class="mt-5 rounded-2xl border-2 border-slate-200 bg-white p-3 shadow-xs">
+        <canvas id="qr-canvas-modal" width="320" height="320" class="max-w-full"></canvas>
+      </div>
+
+      <p
+        id="qr-full-url"
+        class="mt-4 w-full break-all rounded-xl bg-slate-100 px-4 py-2.5 font-mono text-sm font-bold text-primary sm:text-base"
+      >
+        http://localhost:4321/normal-a-binomial/lanzar
+      </p>
+    </div>
+  </div>
+
+  <script>
+    import { initLiveDashboardApp } from '../scripts/liveDashboardApp';
+    initLiveDashboardApp();
+  </script>
+</BaseLayout>

@@ -1,0 +1,117 @@
+---
+import { withBase } from '../utils/paths';
+
+export const COIN_IMAGE_PATHS = {
+  cara: '/img/moneda-cara.svg',
+  sello: '/img/moneda-sello.svg',
+} as const;
+
+interface Props {
+  caraPath?: string;
+  selloPath?: string;
+}
+
+const {
+  caraPath = COIN_IMAGE_PATHS.cara,
+  selloPath = COIN_IMAGE_PATHS.sello,
+} = Astro.props;
+
+const caraUrl = withBase(caraPath);
+const selloUrl = withBase(selloPath);
+
+const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
+---
+
+<div class="coin-scene relative flex flex-col items-center justify-center py-3 select-none">
+  <div id="coin-rig" class="coin-rig relative h-36 w-36 sm:h-40 sm:w-40">
+    <div id="coin-rotor" class="coin-rotor relative h-full w-full">
+      {
+        edgeOffsets.map((z) => (
+          <div
+            aria-hidden="true"
+            class="coin-edge-layer pointer-events-none absolute inset-[2px] rounded-full"
+            style={`transform: translateZ(${z}px);`}
+          />
+        ))
+      }
+
+      <div class="coin-face coin-face-front absolute inset-0 flex items-center justify-center rounded-full">
+        <img
+          src={caraUrl}
+          alt="Moneda Cara"
+          width="160"
+          height="160"
+          draggable="false"
+          class="h-full w-full rounded-full object-contain drop-shadow-xs"
+        />
+      </div>
+
+      <div class="coin-face coin-face-back absolute inset-0 flex items-center justify-center rounded-full">
+        <img
+          src={selloUrl}
+          alt="Moneda Sello"
+          width="160"
+          height="160"
+          draggable="false"
+          class="h-full w-full rounded-full object-contain drop-shadow-xs"
+        />
+      </div>
+    </div>
+  </div>
+
+  <div
+    id="coin-shadow"
+    aria-hidden="true"
+    class="coin-shadow mt-3 h-3.5 w-28 rounded-full"
+  ></div>
+</div>
+
+<style>
+  .coin-scene {
+    --coin-edge-color: #D97706;
+    --coin-edge-highlight: #FDE047;
+    --coin-edge-shadow: #92400E;
+    perspective: 950px;
+  }
+
+  .coin-rig,
+  .coin-rotor {
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .coin-edge-layer {
+    background: linear-gradient(
+      135deg,
+      var(--coin-edge-highlight) 0%,
+      var(--coin-edge-color) 48%,
+      var(--coin-edge-shadow) 100%
+    );
+    border: 1px solid rgba(120, 53, 15, 0.35);
+  }
+
+  .coin-face {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .coin-face-front {
+    transform: translateZ(5.5px);
+  }
+
+  .coin-face-back {
+    transform: rotateX(180deg) translateZ(5.5px);
+  }
+
+  .coin-shadow {
+    background: radial-gradient(
+      ellipse at center,
+      rgba(15, 23, 42, 0.36) 0%,
+      rgba(15, 23, 42, 0.14) 55%,
+      rgba(15, 23, 42, 0) 100%
+    );
+    filter: blur(4px);
+    opacity: 0.85;
+    will-change: transform, opacity, filter;
+  }
+</style>
