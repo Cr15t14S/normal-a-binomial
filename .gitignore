@@ -4,3 +4,14 @@ node_modules/
 .env
 .env.production
 .DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Impeccable: estado local de sesión y evidencias generadas (no son parte del proyecto)
+.impeccable/hook.cache.json
+.impeccable/review/
+
+# Bytecode de Python (lo generan los scripts de las skills al ejecutarse)
+__pycache__/
+*.pyc
