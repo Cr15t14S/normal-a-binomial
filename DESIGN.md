@@ -69,6 +69,28 @@ typography:
     lineHeight: 1.4
     letterSpacing: "0.01em"
     fontFeature: "\"tnum\" 1, \"liga\" 0, \"calt\" 0"
+  reading:
+    fontFamily: "Fira Code, ui-monospace, monospace"
+    fontSize: "1.25rem"
+    fontWeight: 500
+    lineHeight: 1.3
+    fontFeature: "\"tnum\" 1, \"liga\" 0, \"calt\" 0"
+  reading-projector:
+    fontFamily: "Fira Code, ui-monospace, monospace"
+    fontSize: "1.5rem"
+    fontWeight: 500
+    lineHeight: 1.3
+    fontFeature: "\"tnum\" 1, \"liga\" 0, \"calt\" 0"
+  display:
+    fontFamily: "Fira Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 600
+    lineHeight: 1.15
+  display-lg:
+    fontFamily: "Fira Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 600
+    lineHeight: 1.15
 rounded:
   mark: "2px"
   control: "6px"
@@ -137,7 +159,7 @@ La interfaz es una hoja de papel de probabilidad sobre la que se dibuja un exper
 
 Es una herramienta de operación, pensada para proyectarse en clase y para usarse en el celular. En escritorio es una cabina de una sola pantalla (100dvh, sin scroll) con la gráfica en el centro y el mayor espacio posible. En móvil es una columna que se lee de arriba abajo. La densidad es alta pero ordenada: cifras en Fira Code tabular, etiquetas cortas y separadores finos en lugar de cajas dentro de cajas.
 
-El color tiene significado o no aparece. Marfil es la binomial y el texto, cian es la normal, y verde/ámbar/rojo existen solo para el semáforo de condiciones de "/" y, en "/lanzar", para el resultado de cada tirada y el veredicto de fin de ronda.
+El color tiene significado o no aparece. Marfil es la binomial y el texto, cian es la normal, y verde/ámbar/rojo existen solo para el semáforo de condiciones de "/", en "/lanzar" para el resultado de cada tirada y el veredicto de fin de ronda, y en "/en-vivo" para las condiciones n·p y el veredicto de cada ronda recibida.
 
 **Key Characteristics:**
 - Fondo de papel milimetrado en tinta azul-cian; paneles un escalón más claros.
@@ -173,7 +195,9 @@ Una paleta de tinta oscura y marfil cálido, con un único acento cian que perte
 - **Gris Niebla** (oklch(72% 0.02 215) · #97A8AC): notas, rangos de sliders y leyenda (6.7:1 sobre el panel).
 
 ### Named Rules
-**The Reserved Signal Rule.** Verde, ámbar y rojo solo existen en el semáforo de condiciones y en sus extensiones de aviso (borde del marco, viñeta). Ningún botón, error de precisión ni etiqueta los usa.
+**The Reserved Signal Rule.** Verde, ámbar y rojo solo existen en el semáforo de condiciones y en sus extensiones de aviso (borde del marco, viñeta), en el resultado de tirada y veredicto de «/lanzar», y en «/en-vivo» para el nivel de n·p y n·(1−p) y los chips de veredicto por ronda. Ningún botón, error de precisión ni etiqueta los usa.
+
+**The Projected Text Rule («/en-vivo»).** El texto principal de la pantalla proyectada va a ≥ 7:1 (AAA, el proyector lava el color): ink y ink-muted sí; ink-faint (6.7:1) no se usa para texto ni para los números de los ejes. Suelo de 14 px para leyenda, ticks y claves; 16 px para etiquetas y cuerpo.
 
 **The Meaning-or-Absence Rule.** Si un color no corresponde a una serie de la gráfica o a un estado del semáforo, el elemento usa la escala de tinta y marfil.
 
@@ -196,13 +220,17 @@ Una paleta de tinta oscura y marfil cálido, con un único acento cian que perte
 - **Micro** (600, 0.75rem, 0.03em): leyenda, rangos, etiquetas de estado; suelo absoluto de 12 px.
 - **Value** (Fira Code 600, 1.375rem; 1.75rem en ≥1600×900): n, p, k, porcentajes y Z.
 - **Data** (Fira Code 500, 0.9375rem): valores de lectura secundarios (μ, σ, n·p).
+- **Reading** (Fira Code 500, 1.25rem; 1.5rem en ≥1600×900): escala de lectura a distancia de «/en-vivo»: expresiones P(X ≤ k) ≈ P(Y ≤ k + 0.5) y el valor de k.
+- **Display** (Fira Sans 600, 2rem) y **Display-lg** (2.5rem): techos de los textos fluidos de «/en-vivo» (estado vacío y título del QR ampliado, con `clamp`). Los números de indicador y de comparación usan variables propias de la página (2.75 → 3.5rem, 3.25 → 4.5rem, 1.75 → 2.25rem en el paso de proyector).
 
 ### Named Rules
 **The Measured Mono Rule.** Fira Code solo para datos, números y fórmulas; nunca como disfraz "técnico" de un texto.
 
 **The Dark Compensation Rule.** Sobre fondo oscuro, la letra pequeña gana un peso y algo de tracking: label y micro van a 600, el interlineado de cuerpo sube a 1.6.
 
-**The Projector Step Rule.** En pantallas ≥1600×900 crecen los números de lectura (value 1.75rem, semáforo 16 px, ejes de la gráfica 14 px); la estructura no cambia.
+**The Projector Step Rule.** En pantallas ≥1600×900 crecen los números de lectura (value 1.75rem, semáforo 16 px, ejes de la gráfica 14 px; en «/en-vivo» ejes 16 px, títulos de eje 18 px, etiquetas 18 px y QR de esquina 8.5rem); la estructura no cambia.
+
+**The Number Format Rule («/en-vivo»).** Decimales con punto, como en las fórmulas (9.89, 84.67 %, Z = 1.12); por eso los miles se agrupan con espacio fino de no separación («3 000»), nunca con punto. Las diferencias llevan signo menos tipográfico (−0.05), no guion.
 
 ## Layout
 
@@ -225,6 +253,12 @@ Base de 4 px con pasos con nombre: stack 12, gutter 16, panel 20, section 32 y t
   8. parámetros
   9. comparador
 - **Scroll solo dentro de la gráfica:** el lienzo crece 12 px por barra cuando no cabe, y una copia del eje Y queda fija al desplazar.
+
+**Cabina proyectable «/en-vivo» (≥1024×700):** 100dvh sin scroll, rejilla de tres columnas (`auto | 1fr | clamp(18rem, 22vw, 28rem)`).
+  - Filas: cabecera mínima, franja de indicadores, gráfica (1fr), barra de controles y tira de últimas rondas.
+  - El QR ocupa la esquina inferior izquierda (columna `auto`) junto a controles y tira; el lateral derecho abarca gráfica, controles y tira con `contain: size`, para que su contenido no reparta altura a las filas.
+  - La barra de controles pasa a dos o tres filas cuando no cabe (1024–1366 px); nunca se solapa.
+  - Bajo 1024 px de ancho o 700 px de alto: una columna con scroll (título, indicadores 2×2, gráfica ≥ 55dvh, controles, verificación, rondas, QR).
 
 **The Stable Instrument Rule.** Ningún cambio de estado (nivel del semáforo, escenario, corrección, n = 100) cambia el tamaño de la gráfica: las filas variables reservan su altura.
 
@@ -287,6 +321,18 @@ Una columna centrada (máx. 32 rem) en el mismo papel de probabilidad: cabecera 
 - **Veredicto de fin de ronda:** z = (caras − n·p)/√(n·p·(1−p)). |z| ≤ 1 verde «Resultado típico» (pulso de borde); ≤ 2 ámbar «Resultado algo inusual» (sacudida de 4 px, viñeta a 0.35); > 2 rojo «Resultado muy inusual (más de 2σ)» (sacudida de 10 px, viñeta a 0.55 y borde rojo que se queda hasta la siguiente ronda). Aviso bajo la tira con ícono + texto + «Z = 1.79», de alto reservado (2 líneas). `aria-live="polite"` en verde/ámbar, `role="alert"` en rojo; vibración opcional (30 / 40-60-40 / 80-50-80-50-120 ms) y nunca con movimiento reducido. Reutiliza `signalEffects.ts` (`replay: true`) y la viñeta compartida de `global.css`; se mantiene el aviso unos 2.2 s antes del resumen.
 - **Movimiento reducido:** sin sacudida ni escala; borde de color de ~300 ms, el halo pasa a contorno y la moneda cambia de cara con fundido.
 
+### En vivo («/en-vivo»)
+Cabina para proyectar en clase (1080p, legible desde el fondo del salón) con la gráfica del salón como protagonista. Mismo papel, tokens y controles que «/».
+- **Cabecera mínima:** título, insignia `B(n, p)` (de `src/config/round.ts`) y estado «En vivo» con punto estático (nada se mueve en reposo). El menú del docente es un «⋯» de bajo peso a la derecha.
+- **Indicadores:** franja de cuatro celdas sin cajas, separadas por líneas de 1 px; cada celda es un botón que abre su explicación (popover nativo, por clic, nunca por hover) con 1-2 frases y la fórmula. El popover se abre hacia el lado con más sitio, sobre la franja y la cabecera: nunca tapa la gráfica ni el indicador que lo abrió. Sin datos, «—» y la referencia (μ, σ) en Fira Sans.
+- **Gráfica:** barras del salón marfil (incluidas) o gris (excluidas), curva Normal cian con el área detrás de las barras (como en «/»), corte punteado con etiqueta; los puntos B(n, p) son anillos huecos y su entrada de leyenda solo aparece cuando están visibles. Ticks en todos los enteros 0…n. Estado vacío: curva tenue y «Esperando la primera ronda…» con pulso suave, sin tarjeta.
+- **Controles:** corte k (slider ≥ 10rem), segmentos de evento y corrección ±0.5, con el mismo lenguaje que «/».
+- **Verificación (lateral):** n·p y n·(1−p) con ícono + nivel en texto; «Empírica del salón» como protagonista, con «±x pts frente a la exacta» debajo; luego Binomial exacta, Normal con CC y sin CC, cada una con su |Δ exacta| (significado fijo). La aproximación activa lleva «· en uso»; la otra baja a marfil apagado. Sin cajas anidadas.
+- **Últimas rondas:** tira de hasta 24 chips, la más reciente a la derecha. Cada chip: número de caras en Fira Code, ícono ✓ (|z| ≤ 1) / ▲ (≤ 2) / ✕ (> 2) y borde del color del veredicto de `roundVerdict.ts`; clave visible junto al rótulo. Anuncio `aria-live` como máximo cada 5 s.
+- **QR:** uno solo, en la esquina, blanco con zona de silencio de 4 módulos. Al pulsarlo crece desde la esquina hasta min(70dvh, 70vw) (FLIP) en un diálogo con foco atrapado. Aviso con ícono y texto si el origen es local.
+- **Llegada de rondas:** detección por id; máximo 4 actualizaciones/s; ≥ 5 rondas a la vez = un lote (una transición, sin pulsos ni cascada). La barra de la ronda nueva late (sube y se asienta), los números cuentan y su celda destella en tinta, los chips entran con un pop. Sin efectos de pantalla completa. Con movimiento reducido: cambios directos con fundido breve.
+- **Docente:** menú con teclado (flechas, Esc); reinicio con contraseña (hash PBKDF2 local, bloqueo creciente) y confirmación con el número de rondas; F alterna pantalla completa y allí el cursor se oculta tras 3 s quieto.
+
 ### Paneles laterales
 Panel al 70 % con borde línea, radio panel, relleno gutter y título en label marfil apagado. El contenido son filas separadas por líneas de 1 px, nunca cajas anidadas.
 - **Parámetros:** definición a la izquierda en note y valor mono a la derecha.
@@ -304,7 +350,7 @@ Panel al 70 % con borde línea, radio panel, relleno gutter y título en label m
 ### Don't:
 - **Don't** usar dashboards SaaS genéricos, degradados índigo o morados, glassmorphism, neón gamer, tarjetas anidadas ni íconos redondos sobre cada título.
 - **Don't** usar negro puro ni blanco puro: la tinta y el marfil son el rango completo.
-- **Don't** usar verde, ámbar o rojo fuera del semáforo, el resultado de cada tirada y el veredicto de ronda.
+- **Don't** usar verde, ámbar o rojo fuera del semáforo y las condiciones n·p, el resultado de cada tirada y el veredicto de ronda (en «/lanzar» y en los chips de «/en-vivo»).
 - **Don't** introducir otra familia tipográfica que no sea Fira Sans o Fira Code.
 - **Don't** poner etiquetas sobre los títulos («eyebrows»), numerar secciones ni añadir sombras.
 - **Don't** dejar que un panel, un aviso o la tarjeta de Bartoš empuje, redimensione o tape la gráfica.
