@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { withBase } from '../utils/paths';
 import { formatCount, formatSigned } from '../utils/format';
-import { initAdminReset, initKpiPopovers, initQr, initTeacherMenu, showToast } from './liveOverlays';
+import { initAdminReset, initKpiPopovers, initQr, initTeacherMenu, initTeacherSession, showToast } from './liveOverlays';
 import {
   computeEmpiricalStats,
   evaluateComparison,
@@ -11,9 +11,11 @@ import {
 } from '../utils/stats';
 import {
   addSimulatedRounds,
+  RoundsPermissionError,
   exportRoundsToCSV,
   subscribeToRounds,
 } from '../services/roundsService';
+import { SignInError, getTeacherEmail, signInTeacher, signOutTeacher } from '../services/authService';
 import { createLiveChart, type LiveChartController } from './liveChart';
 import { waitForChartFonts } from '../utils/fonts';
 import { P_SUCCESS, ROUND_SIZE } from '../config/round';
@@ -156,6 +158,13 @@ export function initLiveDashboardApp(): void {
     launchUrl,
     isDialogOpen: () => qrDialog.isOpen() || adminDialog.isOpen(),
   });
+  initTeacherSession();
+  // Limpieza única: la contraseña local del docente ya no existe (no es una ronda).
+  try {
+    window.localStorage.removeItem('binomial_admin_lock');
+  } catch {
+    /* sin acceso a localStorage: nada que limpiar */
+  }
   const adminDialog = initAdminReset({
     opener: btnResetRounds,
     fallbackFocus: teacherMenuBtn,
@@ -329,10 +338,31 @@ export function initLiveDashboardApp(): void {
     btnSimulate50.disabled = true;
     btnSimulateLabel.textContent = 'Generando…';
     try {
+      if (!getTeacherEmail()) {
+        btnSimulateLabel.textContent = 'Abriendo Google…';
+        try {
+          await signInTeacher();
+        } catch (error) {
+          showToast(
+            error instanceof SignInError && error.code === 'popup-blocked'
+              ? 'El navegador bloqueó la ventana de Google'
+              : 'No se inició sesión: no se simularon rondas'
+          );
+          return;
+        }
+        btnSimulateLabel.textContent = 'Generando…';
+      }
       await addSimulatedRounds(50);
       showToast('50 rondas simuladas añadidas');
-    } catch {
-      showToast('No se pudieron añadir las rondas');
+    } catch (error) {
+      if (error instanceof RoundsPermissionError && error.reason === 'denied') {
+        showToast('Solo la cuenta del docente puede simular rondas');
+        void signOutTeacher().catch(() => {});
+      } else if (error instanceof RoundsPermissionError) {
+        showToast('Inicia sesión con Google para simular rondas');
+      } else {
+        showToast('No se pudieron añadir las rondas');
+      }
     } finally {
       btnSimulateLabel.textContent = SIMULATE_LABEL;
       btnSimulate50.disabled = false;
@@ -343,7 +373,7 @@ export function initLiveDashboardApp(): void {
     exportRoundsToCSV(currentRounds);
   });
 
-  // btnResetRounds abre el diálogo con contraseña (initAdminReset en liveOverlays.ts).
+  // btnResetRounds abre el diálogo de reinicio con Google (initAdminReset en liveOverlays.ts).
 
   liveSliderK.addEventListener('input', () => {
     activeK = Math.min(FIXED_N, Math.max(0, Number.parseInt(liveSliderK.value, 10)));
@@ -373,7 +403,7 @@ export function initLiveDashboardApp(): void {
 
   /**
    * Rondas nuevas = ids que no estaban en la lista anterior (no por longitud: el mismo
-   * cambio puede llegar dos veces, por la pestaña y por BroadcastChannel). La carga
+   * cambio puede llegar más de una vez). La carga
    * inicial no anima. Las llegadas se agrupan: como mucho una actualización cada 250 ms.
    */
   function flushArrivals(): void {
