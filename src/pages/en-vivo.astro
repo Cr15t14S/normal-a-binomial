@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { ROUND_SIZE, P_SUCCESS } from '../config/round';
+import { withBase } from '../utils/paths';
 import { checkConditions, type ConditionLevel } from '../utils/stats';
 
 const n = ROUND_SIZE;
@@ -120,6 +121,12 @@ const kpis = [
           </li>
           <li role="separator" class="menu-sep"></li>
           <li role="none">
+            <a id="link-simulator" href={withBase('/')} role="menuitem" tabindex="-1" class="menu-item">
+              Ir al simulador
+            </a>
+          </li>
+          <li role="separator" class="menu-sep"></li>
+          <li role="none">
             <button id="btn-reset-rounds" type="button" role="menuitem" tabindex="-1" class="menu-item" aria-haspopup="dialog">
               Reiniciar rondas…
             </button>
@@ -213,11 +220,13 @@ const kpis = [
 
         <div id="empty-chart-overlay" class="plot-empty">
           <div class="plot-empty-card">
-            <p class="plot-empty-title">Esperando la primera ronda…</p>
+            <p class="plot-empty-title" aria-live="polite">Conectando…</p>
             <p class="plot-empty-hint">Escanea el QR de la esquina para participar.</p>
           </div>
         </div>
       </div>
+
+      <p id="live-conn-status" role="status" aria-live="polite" class="live-conn-status" hidden>Sin conexión en tiempo real</p>
     </section>
 
     <!-- Barra de controles bajo la gráfica -->
@@ -432,6 +441,7 @@ const kpis = [
       <form data-admin-step="confirm" class="dlg-step" novalidate hidden>
         <h2 id="admin-title-confirm" class="dlg-title">¿Borrar todas las rondas?</h2>
         <p id="admin-confirm-text" class="dlg-text dlg-text-strong">Se borrarán 0 rondas. Esta acción no se puede deshacer.</p>
+        <p class="dlg-error" data-admin-error aria-live="polite"></p>
         <div class="dlg-actions">
           <button type="button" class="dlg-btn" data-admin-cancel>Cancelar</button>
           <button id="admin-confirm-btn" type="submit" class="dlg-btn dlg-btn-primary">Borrar rondas</button>
@@ -549,6 +559,9 @@ const kpis = [
     color: var(--color-ink);
     cursor: pointer;
   }
+  a.menu-item { text-decoration: none; }
+  .live-conn-status { margin-top: 0.5rem; font-size: 0.875rem; color: var(--color-ink-muted); }
+  .live-conn-status[hidden] { display: none; }
   .menu-item:hover:not(:disabled), .menu-item:focus-visible { background-color: var(--color-panel-raised); }
   .menu-item:focus-visible { outline-offset: -2px; }
   .menu-item:disabled { cursor: not-allowed; color: var(--color-ink-muted); opacity: 0.7; }

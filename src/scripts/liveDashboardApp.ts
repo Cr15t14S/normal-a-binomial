@@ -328,10 +328,15 @@ export function initLiveDashboardApp(): void {
   btnSimulate50.addEventListener('click', async () => {
     btnSimulate50.disabled = true;
     btnSimulateLabel.textContent = 'Generando…';
-    await addSimulatedRounds(50);
-    btnSimulateLabel.textContent = SIMULATE_LABEL;
-    btnSimulate50.disabled = false;
-    showToast('50 rondas simuladas añadidas');
+    try {
+      await addSimulatedRounds(50);
+      showToast('50 rondas simuladas añadidas');
+    } catch {
+      showToast('No se pudieron añadir las rondas');
+    } finally {
+      btnSimulateLabel.textContent = SIMULATE_LABEL;
+      btnSimulate50.disabled = false;
+    }
   });
 
   btnExportCsv.addEventListener('click', () => {
@@ -396,12 +401,28 @@ export function initLiveDashboardApp(): void {
     renderAll(arrival);
   }
 
-  subscribeToRounds((rounds) => {
+  const emptyTitle = emptyChartOverlay.querySelector<HTMLElement>('.plot-empty-title');
+  const connStatus = getRequiredElement<HTMLElement>('live-conn-status');
+  let errorShown = false;
+
+  // Pintado inicial sin datos: curva teórica y controles ya; knownIds sigue en null hasta el primer snapshot.
+  renderAll(null);
+  strip.rebuild([]);
+
+  subscribeToRounds(
+    (rounds) => {
+    if (errorShown) {
+      errorShown = false;
+      connStatus.hidden = true;
+    }
     latestRounds = rounds;
     const ids = new Set(rounds.map((r) => r.id));
 
     if (knownIds === null) {
       knownIds = ids;
+      if (emptyTitle) {
+        emptyTitle.textContent = 'Esperando la primera ronda…';
+      }
       currentRounds = rounds;
       strip.rebuild(rounds);
       renderAll(null);
@@ -424,7 +445,19 @@ export function initLiveDashboardApp(): void {
     if ((pendingAdded.length > 0 || pendingRemoved) && flushTimer === undefined) {
       flushTimer = window.setTimeout(flushArrivals, Math.max(0, lastFlush + FLUSH_INTERVAL_MS - performance.now()));
     }
-  });
+    },
+    () => {
+      if (!errorShown) {
+        errorShown = true;
+        showToast('Sin conexión en tiempo real');
+      }
+      if (knownIds === null && emptyTitle) {
+        emptyTitle.textContent = 'Sin conexión en tiempo real';
+      } else {
+        connStatus.hidden = false;
+      }
+    }
+  );
 
   // Entrada: una sola pasada en orden de lectura (cabecera → indicadores → gráfica → resto).
   // Con movimiento reducido no se anima nada: todo aparece en su sitio.
