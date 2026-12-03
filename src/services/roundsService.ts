@@ -1,22 +1,56 @@
 import { flipMultipleCoins } from '../utils/random';
 import type { RoundRecord } from '../utils/stats';
 import { ROUND_SIZE } from '../config/round';
+import type { Firestore } from 'firebase/firestore';
 
+/**
+ * ÚNICA frontera con el almacenamiento de rondas: Firestore (colección `rounds`).
+ * Firebase se importa de forma diferida para que la página `/` no lo cargue.
+ * El id del documento ES el id de la ronda; no se guarda como campo.
+ */
+
+/** @deprecated Ya no se usa localStorage para las rondas. */
 export const ROUNDS_STORAGE_KEY = 'binomial_demo_rounds';
+/** @deprecated Ya no se usa BroadcastChannel: la sincronía la da Firestore. */
 export const LIVE_CHANNEL_NAME = 'binomial-live-channel';
-const SIMULATED_LATENCY_MS = 250;
 
-type RoundsListener = (rounds: RoundRecord[]) => void;
-const inTabListeners = new Set<RoundsListener>();
+const SUBMIT_CONFIRM_TIMEOUT_MS = 8000;
+const BATCH_LIMIT = 500;
 
-function generateRoundId(): string {
-  if (typeof window !== 'undefined' && typeof window.crypto?.randomUUID === 'function') {
-    return window.crypto.randomUUID();
+/** El docente no tiene permiso (o no hay sesión) para reiniciar las rondas. */
+export class RoundsPermissionError extends Error {
+  /** 'no-session': no hay sesión iniciada. 'denied': la cuenta no tiene permiso. */
+  readonly reason: 'no-session' | 'denied';
+  constructor(reason: 'no-session' | 'denied' = 'denied') {
+    super(
+      reason === 'no-session'
+        ? 'Inicia sesión con Google para reiniciar las rondas.'
+        : 'Esta cuenta no tiene permiso para reiniciar.'
+    );
+    this.name = 'RoundsPermissionError';
+    this.reason = reason;
   }
+}
 
-  const bytes = new Uint8Array(12);
-  window.crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+let latestRounds: RoundRecord[] = [];
+
+let firestoreDb: Firestore | null = null;
+
+async function loadFirestore() {
+  const [cfg, fs] = await Promise.all([import('../config/firebase'), import('firebase/firestore')]);
+  if (!firestoreDb) {
+    // Caché persistente multipestaña: recargar /en-vivo no vuelve a leer todas las rondas.
+    firestoreDb = fs.initializeFirestore(cfg.getFirebaseApp(), {
+      localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
+    });
+  }
+  return { db: firestoreDb, col: cfg.ROUNDS_COLLECTION, fs, cfg };
+}
+
+function errorCode(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code: unknown }).code)
+    : '';
 }
 
 function isValidRoundRecord(item: unknown): item is RoundRecord {
@@ -35,99 +69,89 @@ function isValidRoundRecord(item: unknown): item is RoundRecord {
   );
 }
 
-function broadcastChange(payload: unknown): void {
-  if (typeof BroadcastChannel !== 'undefined') {
-    const channel = new BroadcastChannel(LIVE_CHANNEL_NAME);
-    channel.postMessage(payload);
-    channel.close();
-  }
-
-  const latest = getLocalRounds();
-  for (const listener of inTabListeners) {
-    listener(latest);
-  }
+function generateRoundIdFallback(): string {
+  const bytes = new Uint8Array(12);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * @deprecated Devuelve la última lista recibida de Firestore (en memoria); vacía hasta el primer snapshot.
+ */
 export function getLocalRounds(): RoundRecord[] {
-  if (typeof window === 'undefined') {
-    return [];
-  }
-
-  try {
-    const raw = window.localStorage.getItem(ROUNDS_STORAGE_KEY);
-    if (!raw) {
-      return [];
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return parsed.filter(isValidRoundRecord);
-  } catch {
-    return [];
-  }
+  return latestRounds;
 }
 
 export async function submitRound(
   record: Omit<RoundRecord, 'id'>
 ): Promise<RoundRecord> {
-  await new Promise<void>((resolve) => {
-    window.setTimeout(resolve, SIMULATED_LATENCY_MS);
+  const { db, col, fs } = await loadFirestore();
+  const ref = fs.doc(fs.collection(db, col));
+  const savedRecord: RoundRecord = { id: ref.id, ...record };
+
+  const write = fs.setDoc(ref, {
+    n: record.n,
+    caras: record.caras,
+    sellos: record.sellos,
+    secuencia: record.secuencia,
+    createdAt: record.createdAt,
   });
 
-  const savedRecord: RoundRecord = {
-    id: generateRoundId(),
-    ...record,
-  };
-
-  const existing = getLocalRounds();
-  existing.push(savedRecord);
-
-  window.localStorage.setItem(ROUNDS_STORAGE_KEY, JSON.stringify(existing));
-  broadcastChange({ type: 'round-added', round: savedRecord });
+  // Con mala red la confirmación puede tardar: la escritura queda en la cola del SDK y se
+  // envía al reconectar. Solo los errores reales (permisos, datos inválidos) rechazan.
+  let timer: number | undefined;
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = window.setTimeout(() => resolve('timeout'), SUBMIT_CONFIRM_TIMEOUT_MS);
+  });
+  write.catch(() => {});
+  try {
+    await Promise.race([write, timeout]);
+  } finally {
+    window.clearTimeout(timer);
+  }
 
   return savedRecord;
 }
 
 export function subscribeToRounds(
   onUpdate: (rounds: RoundRecord[]) => void,
-  // Parámetro opcional compatible hacia atrás. En la versión local nunca se invoca;
-  // lo usará la versión con Firestore para avisar de errores de conexión.
   onError?: (error: unknown) => void
 ): () => void {
-  void onError;
   if (typeof window === 'undefined') {
     return () => {};
   }
 
-  onUpdate(getLocalRounds());
-  inTabListeners.add(onUpdate);
+  let cancelled = false;
+  let unsubscribe: (() => void) | null = null;
 
-  const channel =
-    typeof BroadcastChannel !== 'undefined'
-      ? new BroadcastChannel(LIVE_CHANNEL_NAME)
-      : null;
-
-  const handleChannelMessage = (): void => {
-    onUpdate(getLocalRounds());
-  };
-
-  const handleStorage = (event: StorageEvent): void => {
-    if (event.key === ROUNDS_STORAGE_KEY || event.key === null) {
-      onUpdate(getLocalRounds());
-    }
-  };
-
-  channel?.addEventListener('message', handleChannelMessage);
-  window.addEventListener('storage', handleStorage);
+  void loadFirestore()
+    .then(({ db, col, fs }) => {
+      if (cancelled) return;
+      const q = fs.query(fs.collection(db, col), fs.orderBy('createdAt'));
+      unsubscribe = fs.onSnapshot(
+        q,
+        (snapshot) => {
+          const rounds: RoundRecord[] = [];
+          snapshot.forEach((d) => {
+            const candidate = { ...d.data(), id: d.id };
+            if (isValidRoundRecord(candidate)) {
+              rounds.push(candidate);
+            }
+          });
+          latestRounds = rounds;
+          onUpdate(rounds);
+        },
+        (error) => onError?.(error)
+      );
+    })
+    .catch((error: unknown) => {
+      if (!cancelled) onError?.(error);
+    });
 
   return () => {
-    inTabListeners.delete(onUpdate);
-    channel?.removeEventListener('message', handleChannelMessage);
-    channel?.close();
-    window.removeEventListener('storage', handleStorage);
+    cancelled = true;
+    unsubscribe?.();
+    unsubscribe = null;
   };
 }
 
@@ -136,10 +160,11 @@ export async function addSimulatedRounds(count: number): Promise<RoundRecord[]> 
     return [];
   }
 
-  await new Promise<void>((resolve) => {
-    window.setTimeout(resolve, 120);
-  });
-
+  const { db, col, fs, cfg } = await loadFirestore();
+  const { getAuth } = await import('firebase/auth');
+  if (!getAuth(cfg.getFirebaseApp()).currentUser) {
+    throw new RoundsPermissionError('no-session');
+  }
   const now = Date.now();
   const added: RoundRecord[] = [];
 
@@ -153,7 +178,7 @@ export async function addSimulatedRounds(count: number): Promise<RoundRecord[]> 
     }
 
     added.push({
-      id: generateRoundId(),
+      id: fs.doc(fs.collection(db, col)).id || generateRoundIdFallback(),
       n: ROUND_SIZE,
       caras,
       sellos: ROUND_SIZE - caras,
@@ -162,25 +187,61 @@ export async function addSimulatedRounds(count: number): Promise<RoundRecord[]> 
     });
   }
 
-  const updated = [...getLocalRounds(), ...added];
-  window.localStorage.setItem(ROUNDS_STORAGE_KEY, JSON.stringify(updated));
-  broadcastChange({ type: 'rounds-batch-added', count: added.length });
+  for (let from = 0; from < added.length; from += BATCH_LIMIT) {
+    const batch = fs.writeBatch(db);
+    for (const r of added.slice(from, from + BATCH_LIMIT)) {
+      batch.set(fs.doc(db, col, r.id), {
+        n: r.n,
+        caras: r.caras,
+        sellos: r.sellos,
+        secuencia: r.secuencia,
+        createdAt: r.createdAt,
+        // Marca de demo: las reglas solo dejan crear documentos con este campo al docente.
+        simulada: true,
+      });
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      if (errorCode(error) === 'permission-denied') {
+        throw new RoundsPermissionError('denied');
+      }
+      throw error;
+    }
+  }
 
   return added;
 }
 
-export function clearLocalRounds(): void {
-  if (typeof window === 'undefined') {
-    return;
+/** Borra todas las rondas. Exige sesión iniciada; sin permiso lanza RoundsPermissionError. */
+export async function clearAllRounds(): Promise<void> {
+  const { db, col, fs, cfg } = await loadFirestore();
+  const { getAuth } = await import('firebase/auth');
+  if (!getAuth(cfg.getFirebaseApp()).currentUser) {
+    throw new RoundsPermissionError('no-session');
   }
 
-  window.localStorage.removeItem(ROUNDS_STORAGE_KEY);
-  broadcastChange({ type: 'rounds-cleared' });
+  try {
+    const snapshot = await fs.getDocs(fs.collection(db, col));
+    const refs = snapshot.docs.map((d) => d.ref);
+    for (let from = 0; from < refs.length; from += BATCH_LIMIT) {
+      const batch = fs.writeBatch(db);
+      for (const ref of refs.slice(from, from + BATCH_LIMIT)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+  } catch (error) {
+    if (errorCode(error) === 'permission-denied') {
+      throw new RoundsPermissionError();
+    }
+    throw error;
+  }
 }
 
-/** Borra todas las rondas. Asíncrona para que la versión remota pueda fallar y el llamador lo maneje. */
-export async function clearAllRounds(): Promise<void> {
-  clearLocalRounds();
+/** @deprecated Usa clearAllRounds(). Se conserva por compatibilidad y delega en ella. */
+export function clearLocalRounds(): void {
+  void clearAllRounds().catch(() => {});
 }
 
 function escapeCsvCell(value: string | number): string {
