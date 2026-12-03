@@ -21,6 +21,9 @@ import {
   type ProbabilityType,
 } from '../utils/stats';
 import { getFontStack } from '../utils/fonts';
+import { tokenColor } from '../utils/tokens';
+import { P_SUCCESS, ROUND_SIZE } from '../config/round';
+import gsap from 'gsap';
 
 Chart.register(
   BarController,
@@ -33,11 +36,14 @@ Chart.register(
   Tooltip
 );
 
-const FIXED_N = 20;
-const FIXED_P = 0.5;
+const FIXED_N = ROUND_SIZE;
+const FIXED_P = P_SUCCESS;
 const VIEW_MIN = -0.8;
-const VIEW_MAX = 20.8;
+const VIEW_MAX = FIXED_N + 0.8;
 const CURVE_STEP = 0.2;
+const MU = FIXED_N * FIXED_P;
+const MU_TEXT = Number.isInteger(MU) ? String(MU) : MU.toFixed(2);
+const SIGMA_TEXT = Math.sqrt(FIXED_N * FIXED_P * (1 - FIXED_P)).toFixed(2);
 
 interface PointXY {
   x: number;
@@ -57,13 +63,115 @@ interface LivePluginState {
   interval: ActiveInterval;
   useCC: boolean;
   frequencies: number[];
+  /** Barras que laten porque acaba de llegar una ronda con ese número de caras. */
+  pulses: { x: number; start: number }[];
+}
+
+/** Duración del pulso: sube rápido (30 %) y se asienta (70 %). */
+const PULSE_MS = 560;
+const PULSE_LIFT_PX = 12;
+const riseEase = gsap.parseEase('power2.out');
+const settleEase = gsap.parseEase('power3.inOut');
+
+/** Transición de barras al llegar datos (Chart.js anima y, base y color de cada barra). */
+const BAR_TRANSITION_MS = 450;
+
+/** Paso de proyector (≥1600×900, DESIGN.md): el texto de la gráfica sube dos puntos. */
+function chartTextSize(base: number): number {
+  return window.innerWidth >= 1600 && window.innerHeight >= 900 ? base + 2 : base;
+}
+
+/** Colores de la gráfica, leídos de los tokens CSS de global.css (tema activo). */
+interface LiveChartPalette {
+  binomial: string;
+  binomialFill: string;
+  excluded: string;
+  excludedFill: string;
+  normal: string;
+  normalFaint: string;
+  normalArea: string;
+  normalAreaFaint: string;
+  cutoff: string;
+  grid: string;
+  axis: string;
+  tick: string;
+  title: string;
+  ink: string;
+  surface: string;
+  panel: string;
+  panelRaised: string;
+}
+
+function readLiveChartPalette(): LiveChartPalette {
+  return {
+    binomial: tokenColor('--color-chart-binomial'),
+    binomialFill: tokenColor('--color-chart-binomial', 0.88),
+    excluded: tokenColor('--color-chart-excluded'),
+    excludedFill: tokenColor('--color-chart-excluded', 0.55),
+    normal: tokenColor('--color-chart-normal'),
+    normalFaint: tokenColor('--color-chart-normal', 0.38),
+    normalArea: tokenColor('--color-chart-normal-area'),
+    normalAreaFaint: tokenColor('--color-chart-normal-area', 0.45),
+    cutoff: tokenColor('--color-chart-cutoff'),
+    grid: tokenColor('--color-chart-grid'),
+    axis: tokenColor('--color-line-strong'),
+    // Números de los ejes: lectura principal desde el fondo del salón → AAA (ink-muted ≈ 8.9:1).
+    tick: tokenColor('--color-ink-muted'),
+    title: tokenColor('--color-ink-muted'),
+    ink: tokenColor('--color-ink'),
+    surface: tokenColor('--color-surface'),
+    panel: tokenColor('--color-panel'),
+    panelRaised: tokenColor('--color-panel-raised'),
+  };
+}
+
+/**
+ * Pulso de la barra de una ronda recién llegada: un remate que sube sobre la barra
+ * y se asienta. Se dibuja dentro del bucle de animación de Chart.js (no añade
+ * repintados propios): la actualización que lo activa dura al menos PULSE_MS.
+ */
+function createPulsePlugin(state: LivePluginState, palette: LiveChartPalette): Plugin {
+  return {
+    id: 'liveRoundPulse',
+    afterDatasetsDraw(chart) {
+      if (state.pulses.length === 0) {
+        return;
+      }
+      const now = performance.now();
+      state.pulses = state.pulses.filter((p) => now - p.start < PULSE_MS);
+      const meta = chart.getDatasetMeta(0);
+      const { ctx } = chart;
+
+      for (const pulse of state.pulses) {
+        const bar = meta.data[pulse.x] as unknown as
+          | { x: number; y: number; base: number; width: number }
+          | undefined;
+        if (!bar) {
+          continue;
+        }
+        const t = Math.max(0, (now - pulse.start) / PULSE_MS);
+        const lift = t < 0.3 ? riseEase(t / 0.3) : 1 - settleEase((t - 0.3) / 0.7);
+        const h = PULSE_LIFT_PX * lift;
+        const left = bar.x - bar.width / 2;
+
+        ctx.save();
+        ctx.globalAlpha = lift;
+        ctx.fillStyle = palette.binomial;
+        ctx.fillRect(left, bar.y - h, bar.width, h);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = palette.ink;
+        ctx.strokeRect(left + 1, bar.y - h + 1, bar.width - 2, bar.base - bar.y + h - 1);
+        ctx.restore();
+      }
+    },
+  };
 }
 
 function formatCutoffTag(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-function createLiveCutoffPlugin(state: LivePluginState): Plugin {
+function createLiveCutoffPlugin(state: LivePluginState, palette: LiveChartPalette): Plugin {
   return {
     id: 'liveActiveCutoffLines',
     afterDatasetsDraw(chart) {
@@ -102,21 +210,22 @@ function createLiveCutoffPlugin(state: LivePluginState): Plugin {
 
         const xPixel = xScale.getPixelForValue(bound.value);
 
+        // Sin corrección el corte se dibuja con trazo más corto (la diferencia no depende del color).
         ctx.beginPath();
-        ctx.setLineDash([5, 4]);
+        ctx.setLineDash(state.useCC ? [5, 4] : [2, 3]);
         ctx.lineWidth = 2;
-        ctx.strokeStyle = state.useCC ? '#0F172A' : '#E11D48';
+        ctx.strokeStyle = palette.cutoff;
         ctx.moveTo(xPixel, chartArea.top + 4);
         ctx.lineTo(xPixel, chartArea.bottom);
         ctx.stroke();
         ctx.setLineDash([]);
 
         const text = formatCutoffTag(bound.value);
-        ctx.font = `600 11px ${getFontStack('mono')}`;
+        ctx.font = `600 ${chartTextSize(14)}px ${getFontStack('mono')}`;
         const textWidth = ctx.measureText(text).width;
-        const padX = 7;
+        const padX = 8;
         const badgeW = textWidth + padX * 2;
-        const badgeH = 22;
+        const badgeH = chartTextSize(14) + 12;
         const badgeY = chartArea.top + 6;
 
         let badgeX = xPixel - badgeW / 2;
@@ -133,10 +242,10 @@ function createLiveCutoffPlugin(state: LivePluginState): Plugin {
 
         ctx.beginPath();
         ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 6);
-        ctx.fillStyle = state.useCC ? '#0F172A' : '#E11D48';
+        ctx.fillStyle = palette.cutoff;
         ctx.fill();
 
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = palette.surface;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(text, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
@@ -152,7 +261,7 @@ const EXACT_BINOMIAL_POINTS: PointXY[] = Array.from({ length: FIXED_N + 1 }, (_,
   y: binomialPMF(FIXED_N, FIXED_P, x),
 }));
 
-const MAX_EXACT_BINOMIAL = binomialPMF(FIXED_N, FIXED_P, 10);
+const MAX_EXACT_BINOMIAL = Math.max(...EXACT_BINOMIAL_POINTS.map((pt) => pt.y));
 
 function buildStaticNormalCurve(mu: number, sigma: number): PointXY[] {
   const points: PointXY[] = [];
@@ -170,7 +279,11 @@ function buildStaticNormalCurve(mu: number, sigma: number): PointXY[] {
   return points;
 }
 
-function buildLiveChartPayload(input: LiveChartUpdateInput, staticCurve: PointXY[]) {
+function buildLiveChartPayload(
+  input: LiveChartUpdateInput,
+  staticCurve: PointXY[],
+  palette: LiveChartPalette
+) {
   const { k, type, empirical, theoretical } = input;
   const { mu, sigma, activeInterval } = theoretical;
 
@@ -187,8 +300,8 @@ function buildLiveChartPayload(input: LiveChartUpdateInput, staticCurve: PointXY
 
     const included = isOutcomeIncluded(x, k, type);
     barPoints.push({ x, y: rel });
-    barColors.push(included ? 'rgba(79, 70, 229, 0.78)' : 'rgba(148, 163, 184, 0.34)');
-    barBorders.push(included ? '#4338CA' : '#CBD5E1');
+    barColors.push(included ? palette.binomialFill : palette.excludedFill);
+    barBorders.push(included ? palette.binomial : palette.excluded);
   }
 
   const shadePoints: PointXY[] = [];
@@ -212,18 +325,30 @@ function buildLiveChartPayload(input: LiveChartUpdateInput, staticCurve: PointXY
   const peakNormal = normalPDF(mu, mu, sigma);
   const yMax = Math.max(maxRelFreq, peakNormal, MAX_EXACT_BINOMIAL, 0.2) * 1.18;
 
+  // Sin rondas, la curva Normal queda tenue: es el telón de fondo de "Esperando…".
+  const isEmpty = empirical.totalRounds === 0;
+
   return {
     barPoints,
     barColors,
     barBorders,
     shadePoints,
     curvePoints: staticCurve,
+    curveColor: isEmpty ? palette.normalFaint : palette.normal,
+    areaColor: isEmpty ? palette.normalAreaFaint : palette.normalArea,
     yMax,
   };
 }
 
+export interface LiveChartMotion {
+  /** Transición suave de las barras (llegada de datos). false = cambio directo. */
+  animate: boolean;
+  /** Valores de caras cuyas barras laten (rondas recién llegadas, fuera de un lote). */
+  pulseX?: number[];
+}
+
 export interface LiveChartController {
-  update: (input: LiveChartUpdateInput, animateBars?: boolean) => void;
+  update: (input: LiveChartUpdateInput, motion?: LiveChartMotion) => void;
   destroy: () => void;
 }
 
@@ -240,9 +365,11 @@ export function createLiveChart(
     interval: initialInput.theoretical.activeInterval,
     useCC: initialInput.useCC,
     frequencies: initialInput.empirical.frequencies,
+    pulses: [],
   };
 
-  const payload = buildLiveChartPayload(initialInput, staticCurve);
+  const palette = readLiveChartPalette();
+  const payload = buildLiveChartPayload(initialInput, staticCurve, palette);
 
   const barDataset: ChartDataset<'bar', PointXY[]> = {
     type: 'bar',
@@ -262,21 +389,21 @@ export function createLiveChart(
     type: 'line',
     label: 'Área Normal activa',
     data: payload.shadePoints,
-    borderColor: 'rgba(217, 119, 6, 0)',
+    borderColor: 'rgba(0, 0, 0, 0)',
     borderWidth: 0,
-    backgroundColor: 'rgba(245, 158, 11, 0.34)',
+    backgroundColor: payload.areaColor,
     fill: 'origin',
     pointRadius: 0,
     pointHoverRadius: 0,
     tension: 0.2,
-    order: 3,
+    order: 5, // detrás de las barras, como en "/": las barras del salón quedan opacas
   };
 
   const curveDataset: ChartDataset<'line', PointXY[]> = {
     type: 'line',
-    label: 'Normal teórica N(10, 2.24)',
+    label: `Normal teórica N(${MU_TEXT}, ${SIGMA_TEXT})`,
     data: payload.curvePoints,
-    borderColor: '#D97706',
+    borderColor: payload.curveColor,
     borderWidth: 2.6,
     pointRadius: 0,
     pointHoverRadius: 0,
@@ -287,15 +414,16 @@ export function createLiveChart(
 
   const exactPointsDataset: ChartDataset<'line', PointXY[]> = {
     type: 'line',
-    label: 'Binomial exacta B(20, 0.5)',
+    label: `Binomial exacta B(${FIXED_N}, ${FIXED_P})`,
     data: EXACT_BINOMIAL_POINTS,
     hidden: !initialInput.showExactPoints,
     showLine: false,
     pointRadius: 4.5,
     pointHoverRadius: 6.5,
-    pointBackgroundColor: '#10B981',
-    pointBorderColor: '#064E3B',
-    pointBorderWidth: 1.5,
+    // Anillos huecos: se distinguen de las barras por forma, no por color.
+    pointBackgroundColor: palette.panel,
+    pointBorderColor: palette.ink,
+    pointBorderWidth: 2,
     order: 1,
   };
 
@@ -310,8 +438,10 @@ export function createLiveChart(
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      // La carga inicial no anima; cada llegada de datos fija su duración en update().
       animation: {
-        duration: 240,
+        duration: 0,
+        easing: 'easeOutQuart',
       },
       normalized: true,
       interaction: {
@@ -325,22 +455,26 @@ export function createLiveChart(
         },
         tooltip: {
           filter: (item) => item.datasetIndex === 0 || item.datasetIndex === 3,
-          backgroundColor: '#0F172A',
+          backgroundColor: palette.panelRaised,
+          borderColor: palette.axis,
+          borderWidth: 1,
+          titleColor: palette.ink,
+          bodyColor: palette.ink,
           titleFont: {
             family: monoFont,
-            size: 12,
+            size: 16,
             weight: 'bold',
           },
           bodyFont: {
             family: monoFont,
-            size: 12,
+            size: 16,
           },
           padding: 10,
           cornerRadius: 8,
           callbacks: {
             title: (items) => {
               const first = items[0];
-              return first ? `${first.parsed.x} Caras de 20` : '';
+              return first ? `${first.parsed.x} Caras de ${FIXED_N}` : '';
             },
             label: (item) => {
               const x = item.parsed.x ?? 0;
@@ -362,22 +496,26 @@ export function createLiveChart(
           type: 'linear',
           offset: false,
           min: VIEW_MIN,
+          // Marcas en todos los enteros 0…n (con min/max fraccionarios Chart.js omitía 0 y n).
+          afterBuildTicks(axis) {
+            axis.ticks = Array.from({ length: FIXED_N + 1 }, (_, value) => ({ value }));
+          },
           max: VIEW_MAX,
           grid: {
-            color: 'rgba(148, 163, 184, 0.18)',
+            color: palette.grid,
           },
           border: {
-            color: '#CBD5E1',
+            color: palette.axis,
           },
           ticks: {
-            color: '#334155',
+            color: palette.tick,
             stepSize: 1,
             maxRotation: 0,
-            autoSkip: true,
+            autoSkip: false,
             autoSkipPadding: 6,
             font: {
               family: monoFont,
-              size: 11,
+              size: chartTextSize(14),
             },
             callback(value) {
               const num = typeof value === 'number' ? value : Number(value);
@@ -388,11 +526,11 @@ export function createLiveChart(
           },
           title: {
             display: true,
-            text: 'Número de Caras por ronda (x = 0 … 20)',
-            color: '#475569',
+            text: `Número de Caras por ronda (x = 0 … ${FIXED_N})`,
+            color: palette.title,
             font: {
               family: sansFont,
-              size: 12,
+              size: chartTextSize(16),
               weight: 600,
             },
           },
@@ -402,17 +540,17 @@ export function createLiveChart(
           min: 0,
           max: payload.yMax,
           grid: {
-            color: 'rgba(148, 163, 184, 0.18)',
+            color: palette.grid,
           },
           border: {
-            color: '#CBD5E1',
+            color: palette.axis,
           },
           ticks: {
-            color: '#334155',
+            color: palette.tick,
             maxTicksLimit: 6,
             font: {
               family: monoFont,
-              size: 11,
+              size: chartTextSize(14),
             },
             callback(value) {
               const num = typeof value === 'number' ? value : Number(value);
@@ -422,26 +560,26 @@ export function createLiveChart(
           title: {
             display: true,
             text: 'Frecuencia relativa / Densidad',
-            color: '#475569',
+            color: palette.title,
             font: {
               family: sansFont,
-              size: 12,
+              size: chartTextSize(16),
               weight: 600,
             },
           },
         },
       },
     },
-    plugins: [createLiveCutoffPlugin(pluginState)],
+    plugins: [createPulsePlugin(pluginState, palette), createLiveCutoffPlugin(pluginState, palette)],
   });
 
   return {
-    update(input: LiveChartUpdateInput, animateBars = false): void {
+    update(input: LiveChartUpdateInput, motion: LiveChartMotion = { animate: false }): void {
       pluginState.interval = input.theoretical.activeInterval;
       pluginState.useCC = input.useCC;
       pluginState.frequencies = input.empirical.frequencies;
 
-      const next = buildLiveChartPayload(input, staticCurve);
+      const next = buildLiveChartPayload(input, staticCurve, palette);
 
       const dsBar = chart.data.datasets[0] as ChartDataset<'bar', PointXY[]>;
       dsBar.data = next.barPoints;
@@ -450,6 +588,10 @@ export function createLiveChart(
 
       const dsShade = chart.data.datasets[1] as ChartDataset<'line', PointXY[]>;
       dsShade.data = next.shadePoints;
+      dsShade.backgroundColor = next.areaColor;
+
+      const dsCurve = chart.data.datasets[2] as ChartDataset<'line', PointXY[]>;
+      dsCurve.borderColor = next.curveColor;
 
       const dsExact = chart.data.datasets[3] as ChartDataset<'line', PointXY[]>;
       dsExact.hidden = !input.showExactPoints;
@@ -458,11 +600,21 @@ export function createLiveChart(
         chart.options.scales.y.max = next.yMax;
       }
 
-      if (animateBars) {
-        chart.update();
-      } else {
+      if (!motion.animate) {
+        // Cambio directo (controles, movimiento reducido): un pulso a medias no debe quedarse congelado.
+        pluginState.pulses = [];
         chart.update('none');
+        return;
       }
+
+      const now = performance.now();
+      const pulses = motion.pulseX ?? [];
+      pluginState.pulses = pulses.map((x) => ({ x, start: now }));
+      // Una sola animación de Chart.js cubre la transición y el pulso (un único bucle de dibujo).
+      if (chart.options.animation) {
+        chart.options.animation.duration = pulses.length > 0 ? Math.max(BAR_TRANSITION_MS, PULSE_MS) : BAR_TRANSITION_MS;
+      }
+      chart.update();
     },
     destroy(): void {
       chart.destroy();

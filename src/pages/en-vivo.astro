@@ -1,510 +1,473 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { ROUND_SIZE, P_SUCCESS } from '../config/round';
+import { checkConditions, type ConditionLevel } from '../utils/stats';
+
+const n = ROUND_SIZE;
+const p = P_SUCCESS;
+const mu = n * p;
+const sigma = Math.sqrt(n * p * (1 - p));
+const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
+const muText = mu.toFixed(2);
+const sigmaText = sigma.toFixed(2);
+const modelLabel = `B(${n}, ${p})`;
+const normalLabel = `N(${fmt(mu)}, ${sigmaText})`;
+
+const condition = checkConditions(n, p);
+const LEVEL_TEXT: Record<ConditionLevel, string> = {
+  ok: 'Sólida',
+  warn: 'Justa',
+  fail: 'Incumplida',
+};
+const conditionItems = [
+  { expr: 'n·p', value: condition.np, level: condition.npLevel },
+  { expr: 'n·(1−p)', value: condition.nq, level: condition.nqLevel },
+];
+
+// Explicaciones de los indicadores: todos los valores salen de la configuración.
+const mono = (t: string) => `<span class="font-mono">${t}</span>`;
+const kpis = [
+  {
+    buttonId: 'kpi-rounds-card',
+    valueId: 'kpi-total-rounds',
+    popId: 'kpi-pop-rounds',
+    label: `Rondas ${mono('N')}`,
+    title: `Rondas acumuladas (${mono('N')})`,
+    text: `Cada ronda es un estudiante lanzando ${n} monedas. N es cuántas rondas han llegado al salón.`,
+    formula: 'N = rondas recibidas',
+  },
+  {
+    buttonId: 'kpi-flips-card',
+    valueId: 'kpi-total-flips',
+    popId: 'kpi-pop-flips',
+    label: 'Lanzamientos',
+    title: 'Lanzamientos totales',
+    text: `N × ${n} monedas lanzadas entre todo el salón.`,
+    formula: `Total = N × n = N × ${n}`,
+  },
+  {
+    buttonId: 'kpi-mean-card',
+    valueId: 'kpi-emp-mean',
+    diffId: 'kpi-mean-diff',
+    popId: 'kpi-pop-mean',
+    label: `Media ${mono('x̄')}`,
+    title: `Media (${mono('x̄')} vs ${mono('μ')})`,
+    ref: `μ ${muText}`,
+    text: `Promedio de caras por ronda del salón (x̄) frente al valor esperado μ = n·p = ${fmt(mu)}. Con más rondas, x̄ se acerca a μ.`,
+    formula: `x̄ = Σxᵢ / N    μ = n·p = ${n} · ${p} = ${fmt(mu)}`,
+  },
+  {
+    buttonId: 'kpi-std-card',
+    valueId: 'kpi-emp-std',
+    diffId: 'kpi-std-diff',
+    popId: 'kpi-pop-std',
+    label: `Desviación ${mono('s')}`,
+    title: `Desviación (${mono('s')} vs ${mono('σ')})`,
+    ref: `σ ${sigmaText}`,
+    text: `Dispersión de las caras por ronda en el salón (s) frente a la teórica σ = √(n·p·q) ≈ ${sigmaText}. Mide qué tan lejos del promedio caen los resultados.`,
+    formula: `s = √(Σ(xᵢ − x̄)² / (N − 1))    σ = √(n·p·q) ≈ ${sigmaText}`,
+  },
+];
 ---
 
 <BaseLayout
-  title="Experimento Colectivo en Vivo (n = 20)"
-  description="Dashboard proyectable en tiempo real para comparar las rondas empíricas del salón con la distribución Binomial B(20, 0.5) y su aproximación Normal."
+  title="En vivo · Experimento binomial"
+  description="Dashboard proyectable en tiempo real para comparar las rondas empíricas del salón con la distribución Binomial y su aproximación Normal."
+  hideNav={true}
+  theme="dark"
 >
-  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-7">
-    <header
-      data-live-entrance
-      class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
-    >
-      <div class="flex flex-wrap items-center gap-2.5">
-        <h1 class="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-          Experimento Colectivo en Vivo
-        </h1>
+  <main class="live">
+    <!-- Cabecera mínima: título y menú del docente -->
+    <header data-live-entrance class="live-head">
+      <h1 class="live-title">Experimento Colectivo en Vivo</h1>
 
-        <span class="rounded-lg bg-primary/12 px-2.5 py-1 font-mono text-xs font-bold text-primary ring-1 ring-inset ring-primary/25 sm:text-sm">
-          B(20, 0.5)
-        </span>
-
-        <span class="inline-flex items-center gap-2 rounded-full bg-valid/15 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-inset ring-valid/35">
-          <span class="relative flex h-2.5 w-2.5">
-            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-valid opacity-75"></span>
-            <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-valid"></span>
-          </span>
-          En vivo
-        </span>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
+      <!-- Menú de gestión del docente -->
+      <div class="manage">
         <button
-          id="btn-open-qr-modal"
+          id="btn-teacher-menu"
           type="button"
-          class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-indigo-700 sm:text-sm"
+          aria-label="Opciones del docente"
+          title="Opciones del docente"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="teacher-menu"
+          class="manage-btn"
         >
-          <span>QR Grande</span>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>
         </button>
 
-        <button
-          id="btn-simulate-50"
-          type="button"
-          class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-primary/45 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
-        >
-          <span id="btn-simulate-label">+50 rondas (Respaldo)</span>
-        </button>
+        <ul id="teacher-menu" role="menu" aria-labelledby="btn-teacher-menu" class="manage-menu" hidden>
+          <li role="none">
+            <button id="btn-simulate-50" type="button" role="menuitem" tabindex="-1" class="menu-item">
+              <span id="btn-simulate-label">Simular 50 rondas (demo)</span>
+            </button>
+          </li>
+          <li role="none">
+            <button id="btn-export-csv" type="button" role="menuitem" tabindex="-1" class="menu-item" disabled>
+              Descargar CSV
+            </button>
+          </li>
+          <li role="none">
+            <button id="btn-copy-launch" type="button" role="menuitem" tabindex="-1" class="menu-item">
+              Copiar enlace de lanzamiento
+            </button>
+          </li>
+          <li role="none">
+            <button id="btn-fullscreen" type="button" role="menuitem" tabindex="-1" class="menu-item" aria-keyshortcuts="F">
+              <span id="btn-fullscreen-label">Pantalla completa</span>
+              <kbd class="menu-kbd font-mono" aria-hidden="true">F</kbd>
+            </button>
+          </li>
+          <li role="separator" class="menu-sep"></li>
+          <li role="none">
+            <button id="btn-reset-rounds" type="button" role="menuitem" tabindex="-1" class="menu-item" aria-haspopup="dialog">
+              Reiniciar rondas…
+            </button>
+          </li>
+        </ul>
 
-        <button
-          id="btn-export-csv"
-          type="button"
-          disabled
-          class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-primary/45 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"
-        >
-          <span>Descargar CSV</span>
-        </button>
-
-        <button
-          id="btn-reset-rounds"
-          type="button"
-          class="inline-flex cursor-pointer items-center rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-xs font-semibold text-slate-500 transition-colors hover:border-alert/40 hover:bg-alert/8 hover:text-alert sm:text-sm"
-        >
-          Reiniciar
-        </button>
+        <p id="live-toast" role="status" aria-live="polite" class="live-toast"></p>
       </div>
     </header>
 
-    <section
-      aria-label="Indicadores principales en tiempo real"
-      class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"
-    >
-      <article
-        id="kpi-rounds-card"
-        data-live-entrance
-        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-      >
-        <p class="text-xs font-bold tracking-wide text-slate-500 uppercase">
-          Rondas acumuladas (N)
-        </p>
-        <p id="kpi-total-rounds" class="mt-1.5 font-mono text-3xl font-extrabold text-primary sm:text-4xl">
-          0
-        </p>
-        <p class="mt-1 font-mono text-xs text-slate-500">experimentos de n = 20</p>
-      </article>
-
-      <article
-        data-live-entrance
-        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-      >
-        <p class="text-xs font-bold tracking-wide text-slate-500 uppercase">
-          Lanzamientos totales
-        </p>
-        <p id="kpi-total-flips" class="mt-1.5 font-mono text-3xl font-extrabold text-ink sm:text-4xl">
-          0
-        </p>
-        <p class="mt-1 font-mono text-xs text-slate-500">N × 20 monedas</p>
-      </article>
-
-      <article
-        data-live-entrance
-        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-      >
-        <div class="flex items-center justify-between gap-1">
-          <p class="text-xs font-bold tracking-wide text-slate-500 uppercase">
-            Media (x̄ vs μ)
-          </p>
-          <span id="kpi-mean-diff" class="font-mono text-xs font-semibold text-slate-400">
-            Esperando datos
-          </span>
-        </div>
-        <div class="mt-1.5 flex items-baseline gap-2.5">
-          <span id="kpi-emp-mean" class="font-mono text-3xl font-extrabold text-ink sm:text-4xl">
-            —
-          </span>
-          <span class="font-mono text-sm font-semibold text-slate-500">
-            / μ = 10.00
-          </span>
-        </div>
-        <p class="mt-1 font-mono text-xs text-slate-500">Caras promedio por ronda</p>
-      </article>
-
-      <article
-        data-live-entrance
-        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-      >
-        <div class="flex items-center justify-between gap-1">
-          <p class="text-xs font-bold tracking-wide text-slate-500 uppercase">
-            Desviación (s vs σ)
-          </p>
-          <span id="kpi-std-diff" class="font-mono text-xs font-semibold text-slate-400">
-            Esperando datos
-          </span>
-        </div>
-        <div class="mt-1.5 flex items-baseline gap-2.5">
-          <span id="kpi-emp-std" class="font-mono text-3xl font-extrabold text-ink sm:text-4xl">
-            —
-          </span>
-          <span class="font-mono text-sm font-semibold text-slate-500">
-            / σ = 2.24
-          </span>
-        </div>
-        <p class="mt-1 font-mono text-xs text-slate-500">dispersión muestral vs √5</p>
-      </article>
+    <!-- Franja de indicadores: cada uno abre su explicación (por clic, no por hover) -->
+    <section data-live-entrance aria-label="Indicadores en tiempo real" class="live-kpis">
+      {
+        kpis.map((k) => (
+          <button
+            id={k.buttonId}
+            type="button"
+            class="kpi"
+            popovertarget={k.popId}
+            aria-expanded="false"
+            aria-controls={k.popId}
+          >
+            <span class="kpi-label">
+              <span set:html={k.label} />
+              <svg class="kpi-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.2v4M8 4.8v.1" stroke-linecap="round" /></svg>
+            </span>
+            <span class="kpi-flash" aria-hidden="true" />
+            <span class="kpi-line">
+              <span id={k.valueId} class="kpi-num font-mono">—</span>
+              {k.ref && <span class="kpi-ref font-mono">{k.ref}</span>}
+              {k.diffId && <span id={k.diffId} class="kpi-diff font-mono">Esperando datos</span>}
+            </span>
+          </button>
+        ))
+      }
     </section>
 
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      <div class="flex flex-col gap-4 lg:col-span-8">
-        <section
-          data-live-entrance
-          aria-label="Histograma empírico del salón y curva Normal teórica"
-          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
-        >
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2 font-mono text-sm font-bold text-ink sm:text-base">
-              <span id="live-discrete-expr" class="rounded-lg bg-primary/10 px-2.5 py-1 text-primary">
-                P(X ≤ 12)
-              </span>
-              <span class="text-slate-400">≈</span>
-              <span id="live-normal-expr" class="rounded-lg bg-amber-500/15 px-2.5 py-1 text-amber-800">
-                P(Y ≤ 12.5)
-              </span>
-            </div>
-
-            <div class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
-              <span class="text-xs font-bold text-slate-700">
-                Mostrar puntos Binomial exacta
-              </span>
-              <button
-                id="toggle-exact-points"
-                type="button"
-                role="switch"
-                aria-checked="false"
-                aria-label="Mostrar u ocultar puntos de la distribución Binomial exacta"
-                class="relative inline-flex h-6 w-10.5 shrink-0 cursor-pointer items-center rounded-full bg-slate-300 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <span
-                  id="toggle-exact-thumb"
-                  class="inline-block h-4.5 w-4.5 translate-x-0.5 rounded-full bg-white shadow-xs transition-transform"
-                ></span>
-              </button>
-            </div>
+    {
+      kpis.map((k) => (
+        <div id={k.popId} popover class="kpi-pop" role="dialog" aria-labelledby={`${k.popId}-title`}>
+          <div class="kpi-pop-head">
+            <h2 id={`${k.popId}-title`} class="kpi-pop-title" set:html={k.title} />
+            <button type="button" class="kpi-pop-close" popovertarget={k.popId} popovertargetaction="hide" aria-label="Cerrar explicación">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+            </button>
           </div>
+          <p class="kpi-pop-text">{k.text}</p>
+          <p class="kpi-pop-formula font-mono">{k.formula}</p>
+        </div>
+      ))
+    }
 
-          <div class="mb-3 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
-            <span class="inline-flex items-center gap-1.5">
-              <span class="h-3 w-3 rounded-xs bg-primary/80"></span>
-              Salón (incluida)
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="h-3 w-3 rounded-xs bg-slate-300"></span>
-              Salón (excluida)
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="h-0.5 w-4 bg-amber-600"></span>
-              Normal N(10, 2.24)
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="h-3 w-3 rounded-xs bg-amber-500/40 ring-1 ring-amber-600/50"></span>
-              Área normal activa
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="h-2.5 w-2.5 rounded-full bg-valid ring-1 ring-emerald-900"></span>
-              Puntos B(20, 0.5)
-            </span>
-          </div>
+    <!-- Gráfica: protagonista -->
+    <section
+      data-live-entrance
+      aria-label="Histograma empírico del salón y curva Normal teórica"
+      class="live-plot"
+    >
+      <div class="plot-head">
+        <p class="plot-expr font-mono">
+          <span id="live-discrete-expr" class="expr-discrete">P(X ≤ 12)</span>
+          <span class="expr-approx" aria-hidden="true">≈</span>
+          <span id="live-normal-expr" class="expr-normal">P(Y ≤ 12.5)</span>
+        </p>
 
-          <div class="relative h-92 w-full sm:h-116">
-            <canvas id="live-collective-canvas"></canvas>
-
-            <div
-              id="empty-chart-overlay"
-              title="Haz clic para ampliar el código QR"
-              class="absolute inset-0 z-10 flex cursor-pointer items-center justify-center rounded-xl bg-white/78 p-4 backdrop-blur-[2px]"
-            >
-              <div class="flex flex-col items-center rounded-2xl border-2 border-primary/30 bg-white px-6 py-5 text-center shadow-md">
-                <canvas
-                  id="qr-canvas-empty"
-                  width="148"
-                  height="148"
-                  class="rounded-lg border border-slate-200 p-1"
-                ></canvas>
-                <p class="mt-3 text-sm font-extrabold text-ink sm:text-base">
-                  Esperando la primera ronda del salón...
-                </p>
-                <p class="mt-1 font-mono text-xs font-semibold text-primary">
-                  Escanea o toca para ampliar el QR
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div class="flex flex-col gap-4 lg:col-span-4">
         <button
-          id="qr-side-card"
+          id="toggle-exact-points"
           type="button"
-          class="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-all hover:border-primary/50"
-          data-live-entrance
+          role="switch"
+          aria-checked="false"
+          aria-label={`Mostrar u ocultar puntos de la distribución Binomial exacta ${modelLabel}`}
+          class="chip-switch"
         >
-          <canvas
-            id="qr-canvas-side"
-            width="96"
-            height="96"
-            class="shrink-0 rounded-xl border border-slate-200 p-1"
-          ></canvas>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold tracking-wide text-primary uppercase">
-                Participa desde tu celular
-              </span>
-              <span class="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-                Ampliar
-              </span>
-            </div>
-            <p
-              id="qr-short-url"
-              class="mt-1.5 truncate font-mono text-xs font-bold text-ink"
-            >
-              localhost:4321/normal-a-binomial/lanzar
-            </p>
-            <p class="mt-1 text-xs text-slate-500">
-              2 rondas de n = 20 lanzamientos por estudiante
-            </p>
-          </div>
+          <span class="chip-text">Puntos <span class="font-mono">{modelLabel}</span></span>
+          <span class="mini-track" aria-hidden="true">
+            <span id="toggle-exact-thumb" class="mini-thumb"></span>
+          </span>
         </button>
-
-        <article
-          data-live-entrance
-          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-              Verificación en el banco de datos
-            </h2>
-          </div>
-
-          <div class="mt-2.5 flex flex-wrap gap-1.5">
-            <span class="inline-flex items-center rounded-full bg-valid/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-valid/35">
-              n·p = 10 ≥ 5 ✓
-            </span>
-            <span class="inline-flex items-center rounded-full bg-valid/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-valid/35">
-              n·(1−p) = 10 ≥ 5 ✓
-            </span>
-          </div>
-
-          <div class="mt-3.5 space-y-3 border-t border-slate-100 pt-3">
-            <div>
-              <div class="mb-1.5 flex items-center justify-between">
-                <label for="live-slider-k" class="text-xs font-bold text-ink">
-                  Corte de caras (<span class="font-mono text-primary">k</span>)
-                </label>
-                <output
-                  id="live-badge-k"
-                  for="live-slider-k"
-                  class="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white"
-                >
-                  12
-                </output>
-              </div>
-              <input
-                id="live-slider-k"
-                type="range"
-                min="0"
-                max="20"
-                step="1"
-                value="12"
-                class="sim-slider w-full"
-              />
-            </div>
-
-            <div
-              role="group"
-              aria-label="Desigualdad del evento"
-              class="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1"
-            >
-              <button
-                type="button"
-                data-live-prob-type="eq"
-                aria-pressed="false"
-                class="cursor-pointer rounded-lg py-1 font-mono text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/70"
-              >
-                =
-              </button>
-              <button
-                type="button"
-                data-live-prob-type="lte"
-                aria-pressed="true"
-                class="cursor-pointer rounded-lg bg-primary py-1 font-mono text-xs font-bold text-white shadow-xs transition-colors"
-              >
-                ≤
-              </button>
-              <button
-                type="button"
-                data-live-prob-type="lt"
-                aria-pressed="false"
-                class="cursor-pointer rounded-lg py-1 font-mono text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/70"
-              >
-                &lt;
-              </button>
-              <button
-                type="button"
-                data-live-prob-type="gte"
-                aria-pressed="false"
-                class="cursor-pointer rounded-lg py-1 font-mono text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/70"
-              >
-                ≥
-              </button>
-              <button
-                type="button"
-                data-live-prob-type="gt"
-                aria-pressed="false"
-                class="cursor-pointer rounded-lg py-1 font-mono text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200/70"
-              >
-                &gt;
-              </button>
-            </div>
-
-            <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <div class="flex items-center gap-1.5">
-                <span class="text-xs font-bold text-ink">Corrección ±0.5</span>
-                <span
-                  id="live-badge-cc"
-                  class="rounded-md bg-primary/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary"
-                >
-                  ACTIVA
-                </span>
-              </div>
-              <button
-                id="live-toggle-cc"
-                type="button"
-                role="switch"
-                aria-checked="true"
-                aria-label="Activar o desactivar corrección por continuidad"
-                class="relative inline-flex h-6 w-10.5 shrink-0 cursor-pointer items-center rounded-full bg-primary transition-colors"
-              >
-                <span
-                  id="live-toggle-cc-thumb"
-                  class="inline-block h-4.5 w-4.5 translate-x-4.5 rounded-full bg-white shadow-xs transition-transform"
-                ></span>
-              </button>
-            </div>
-          </div>
-
-          <div class="mt-3.5 flex flex-col gap-2">
-            <div class="rounded-xl bg-slate-900 px-3 py-2 text-white">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-indigo-200">Empírica del salón</span>
-                <span id="live-emp-frac" class="font-mono text-[11px] font-semibold text-slate-300">
-                  0 / 0 rondas
-                </span>
-              </div>
-              <p id="live-emp-pct" class="mt-0.5 font-mono text-lg font-extrabold text-white">
-                —
-              </p>
-            </div>
-
-            <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <span class="text-xs font-bold text-slate-700">Binomial exacta B(20, 0.5)</span>
-              <span id="live-binom-pct" class="font-mono text-base font-extrabold text-emerald-700">
-                86.84%
-              </span>
-            </div>
-
-            <div
-              id="row-live-cc"
-              class="rounded-xl border-2 border-primary bg-primary/6 px-3 py-2 transition-colors"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-ink">Normal con CC (±0.5)</span>
-                <span
-                  id="live-cc-err"
-                  class="rounded-md bg-primary/12 px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary"
-                >
-                  |Δ exacta|: 0.02%
-                </span>
-              </div>
-              <div class="mt-0.5 flex items-baseline justify-between gap-2">
-                <span id="live-cc-pct" class="font-mono text-base font-extrabold text-primary">
-                  86.82%
-                </span>
-                <span id="live-cc-meta" class="truncate font-mono text-[11px] font-semibold text-slate-600">
-                  P(Y ≤ 12.5) · Z = 1.12
-                </span>
-              </div>
-            </div>
-
-            <div
-              id="row-live-nocc"
-              class="rounded-xl border border-slate-200 bg-slate-50/75 px-3 py-2 opacity-85 transition-colors"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-ink">Normal sin corrección</span>
-                <span
-                  id="live-nocc-err"
-                  class="rounded-md bg-alert/12 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-800"
-                >
-                  |Δ exacta|: 5.40%
-                </span>
-              </div>
-              <p id="live-nocc-pct" class="mt-0.5 font-mono text-base font-extrabold text-ink">
-                81.45%
-              </p>
-            </div>
-          </div>
-        </article>
-
-        <article
-          data-live-entrance
-          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-        >
-          <div class="mb-2.5 flex items-center justify-between">
-            <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-              Últimas rondas recibidas
-            </h2>
-            <span class="font-mono text-[11px] text-slate-400">máx. 4</span>
-          </div>
-
-          <ul id="recent-rounds-feed" class="flex flex-col gap-1.5"></ul>
-        </article>
       </div>
+
+      <ul class="plot-legend" aria-label="Leyenda de la gráfica">
+        <li><span class="sw sw-included"></span>Salón (incluida)</li>
+        <li><span class="sw sw-excluded"></span>Salón (excluida)</li>
+        <li><span class="sw sw-normal"></span>Normal <span class="font-mono">{normalLabel}</span></li>
+        <li><span class="sw sw-area"></span>Área normal activa</li>
+        <li class="legend-points"><span class="sw sw-points"></span>Puntos <span class="font-mono">{modelLabel}</span></li>
+      </ul>
+
+      <div class="plot-canvas">
+        <canvas id="live-collective-canvas"></canvas>
+
+        <div id="empty-chart-overlay" class="plot-empty">
+          <div class="plot-empty-card">
+            <p class="plot-empty-title">Esperando la primera ronda…</p>
+            <p class="plot-empty-hint">Escanea el QR de la esquina para participar.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Barra de controles bajo la gráfica -->
+    <section data-live-entrance aria-label="Controles de la gráfica" class="live-ctrl">
+      <div class="ctrl-k">
+        <label for="live-slider-k" class="ctrl-label">Corte <span class="font-mono text-ink">k</span></label>
+        <input id="live-slider-k" type="range" min="0" max={n} step="1" value="12" class="sim-slider" />
+        <output id="live-badge-k" for="live-slider-k" class="ctrl-value font-mono">12</output>
+      </div>
+
+      <div class="ctrl-event">
+        <span id="live-event-label" class="ctrl-label ctrl-event-label">Evento</span>
+        <div role="group" aria-labelledby="live-event-label" class="segmented">
+          <button type="button" data-live-prob-type="eq" aria-pressed="false" aria-label="P(X = k)" class="segment font-mono">= k</button>
+          <button type="button" data-live-prob-type="lte" aria-pressed="true" aria-label="P(X ≤ k)" class="segment font-mono">≤ k</button>
+          <button type="button" data-live-prob-type="lt" aria-pressed="false" aria-label="P(X < k)" class="segment font-mono">&lt; k</button>
+          <button type="button" data-live-prob-type="gte" aria-pressed="false" aria-label="P(X ≥ k)" class="segment font-mono">≥ k</button>
+          <button type="button" data-live-prob-type="gt" aria-pressed="false" aria-label="P(X > k)" class="segment font-mono">&gt; k</button>
+        </div>
+      </div>
+
+      <div class="ctrl-cc">
+        <button
+          id="live-toggle-cc"
+          type="button"
+          role="switch"
+          aria-checked="true"
+          aria-label="Corrección ±0.5 (por continuidad)"
+          class="cc-switch"
+        >
+          <span class="ctrl-label">Corrección <span class="font-mono text-ink">±0.5</span></span>
+          <span class="cc-track" aria-hidden="true">
+            <span id="live-toggle-cc-thumb" class="cc-thumb"></span>
+          </span>
+        </button>
+        <span id="live-badge-cc" class="cc-state font-mono" data-state="on">ACTIVA</span>
+      </div>
+    </section>
+
+    <!-- Lateral: verificación y comparador -->
+    <section data-live-entrance aria-labelledby="live-verify-title" class="live-side">
+      <h2 id="live-verify-title" class="side-title">Verificación</h2>
+
+      <ul class="cond-list" aria-label="Condiciones de la aproximación">
+        {
+          conditionItems.map((c) => (
+            <li class="cond" data-level={c.level}>
+              <span class="cond-expr font-mono">{`${c.expr} = ${fmt(c.value)}`}</span>
+              <span class="cond-level">
+                {c.level === 'fail' ? (
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+                ) : (
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
+                )}
+                {LEVEL_TEXT[c.level]}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+
+      <div class="cmp-emp">
+        <p class="cmp-label">
+          <span class="cmp-name">Empírica del salón</span>
+          <span id="live-emp-frac" class="cmp-err font-mono">0 / 0 rondas</span>
+        </p>
+        <p class="cmp-line">
+          <span id="live-emp-pct" class="cmp-emp-num font-mono">—</span>
+          <span id="live-emp-delta" class="cmp-delta">vs. Binomial exacta</span>
+        </p>
+      </div>
+
+      <div class="cmp-list">
+        <div class="cmp-row">
+          <p class="cmp-label">Binomial exacta</p>
+          <p class="cmp-line">
+            <span id="live-binom-pct" class="cmp-num font-mono">86.84%</span>
+          </p>
+        </div>
+
+        <div id="row-live-cc" data-active="true" class="cmp-row live-row">
+          <p class="cmp-label">
+            <span class="cmp-name">Normal con CC <span class="cmp-state">· en uso</span></span>
+            <span id="live-cc-err" class="cmp-err font-mono">|Δ exacta| 0.02%</span>
+          </p>
+          <p class="cmp-line">
+            <span id="live-cc-pct" class="cmp-num font-mono">86.82%</span>
+            <span id="live-cc-meta" class="cmp-meta font-mono">P(Y ≤ 12.5) · Z = 1.12</span>
+          </p>
+        </div>
+
+        <div id="row-live-nocc" data-active="false" class="cmp-row live-row">
+          <p class="cmp-label">
+            <span class="cmp-name">Normal sin CC <span class="cmp-state">· en uso</span></span>
+            <span id="live-nocc-err" class="cmp-err font-mono">|Δ exacta| 5.40%</span>
+          </p>
+          <p class="cmp-line">
+            <span id="live-nocc-pct" class="cmp-num font-mono">81.45%</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Últimas rondas: debajo de Verificación en la columna derecha -->
+    <section data-live-entrance aria-labelledby="live-feed-title" class="live-feed">
+      <div class="feed-head">
+      <h2 id="live-feed-title" class="ctrl-label">Últimas rondas</h2>
+      <p class="chip-key" aria-label="Clave: marca de verificación, resultado típico; triángulo, algo inusual; equis, muy inusual, más de dos desviaciones estándar">
+        <span data-level="ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>típico</span>
+        <span data-level="warn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3 14 13H2L8 3Z" fill="currentColor"/></svg>inusual</span>
+        <span data-level="fail"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="font-mono">&gt;2σ</span></span>
+      </p>
+      </div>
+      <ul id="recent-rounds-feed" class="feed-strip" aria-labelledby="live-feed-title"></ul>
+      <p id="rounds-live" role="status" aria-live="polite" class="sr-only"></p>
+    </section>
+
+    <!-- QR único, esquina inferior izquierda: se amplía al pulsarlo -->
+    <div data-live-entrance class="live-qr">
+      <button
+        id="qr-corner"
+        type="button"
+        class="qr-corner"
+        aria-haspopup="dialog"
+        aria-controls="qr-modal"
+        aria-label="Ampliar código QR: Escanea para lanzar tu moneda"
+      >
+        <span class="qr-paper"><canvas id="qr-canvas-corner" class="qr-canvas" width="256" height="256"></canvas></span>
+        <!-- Aviso de origen local: insignia sobre la esquina del QR (solo si aplica; lo muestra liveOverlays.ts). -->
+        <span id="qr-local-warning" class="qr-badge" title="El QR apunta a una dirección local" hidden>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 15 14H1L8 1.8Z" /><path d="M8 6.2v3.6M8 11.9v.1" /></svg>
+          <span class="sr-only">El QR apunta a una dirección local: los celulares no podrán abrirlo.</span>
+        </span>
+      </button>
     </div>
   </main>
 
-  <div
-    id="qr-modal"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="qr-modal-title"
-    class="fixed inset-0 z-50 hidden items-center justify-center p-4"
-  >
-    <div
-      id="qr-modal-backdrop"
-      class="absolute inset-0 bg-slate-950/75 backdrop-blur-xs"
-    ></div>
-
+  <!-- QR ampliado -->
+  <div id="qr-modal" class="dlg qr-dlg hidden">
+    <div id="qr-modal-backdrop" class="dlg-backdrop"></div>
     <div
       id="qr-modal-dialog"
-      class="relative z-10 flex w-full max-w-lg flex-col items-center rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl sm:p-8"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="qr-modal-title"
+      tabindex="-1"
+      class="qr-dlg-panel"
     >
-      <button
-        id="btn-close-qr-modal"
-        type="button"
-        aria-label="Cerrar código QR"
-        class="absolute top-4 right-4 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 font-mono text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
-      >
-        ✕
+      <div class="qr-dlg-head">
+        <h2 id="qr-modal-title" class="qr-dlg-title">Escanea para lanzar tu moneda</h2>
+        <button id="btn-close-qr-modal" type="button" aria-label="Cerrar código QR" class="dlg-close">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+      <div id="qr-modal-paper" class="qr-paper qr-paper-lg">
+        <canvas id="qr-canvas-modal" class="qr-canvas" width="1024" height="1024"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reinicio protegido con contraseña -->
+  <div id="admin-dialog" class="dlg hidden">
+    <div id="admin-backdrop" class="dlg-backdrop"></div>
+    <div
+      id="admin-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-title-verify"
+      tabindex="-1"
+      class="dlg-panel"
+    >
+      <button id="btn-close-admin" type="button" aria-label="Cerrar" class="dlg-close dlg-close-abs">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
       </button>
 
-      <span class="rounded-full bg-primary/12 px-3 py-1 font-mono text-xs font-bold text-primary uppercase">
-        Experimento en Vivo · n = 20
-      </span>
+      <!-- Paso: definir contraseña (primer uso) -->
+      <form data-admin-step="set" class="dlg-step" novalidate hidden>
+        <h2 id="admin-title-set" class="dlg-title">Define una contraseña de docente</h2>
+        <p class="dlg-text">Protege el reinicio de rondas. Se guarda solo en este navegador, cifrada como hash. Mínimo 6 caracteres.</p>
+        <label class="dlg-field">
+          <span class="dlg-label">Nueva contraseña</span>
+          <input id="admin-set-pass" type="password" autocomplete="new-password" minlength="6" required class="dlg-input" />
+        </label>
+        <label class="dlg-field">
+          <span class="dlg-label">Repite la contraseña</span>
+          <input id="admin-set-confirm" type="password" autocomplete="new-password" minlength="6" required class="dlg-input" />
+        </label>
+        <p class="dlg-error" data-admin-error aria-live="polite"></p>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn" data-admin-cancel>Cancelar</button>
+          <button type="submit" class="dlg-btn dlg-btn-primary">Guardar y continuar</button>
+        </div>
+      </form>
 
-      <h2 id="qr-modal-title" class="mt-2 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-        Escanea para lanzar tu moneda
-      </h2>
+      <!-- Paso: pedir contraseña -->
+      <form data-admin-step="verify" class="dlg-step" novalidate hidden>
+        <h2 id="admin-title-verify" class="dlg-title">Reiniciar rondas</h2>
+        <p class="dlg-text">Escribe la contraseña de docente para continuar.</p>
+        <label class="dlg-field">
+          <span class="dlg-label">Contraseña</span>
+          <input id="admin-verify-pass" type="password" autocomplete="current-password" required class="dlg-input" />
+        </label>
+        <p class="dlg-error" data-admin-error aria-live="polite"></p>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn dlg-btn-link" data-admin-goto="change">Cambiar contraseña</button>
+          <button type="button" class="dlg-btn" data-admin-cancel>Cancelar</button>
+          <button type="submit" class="dlg-btn dlg-btn-primary">Continuar</button>
+        </div>
+      </form>
 
-      <div class="mt-5 rounded-2xl border-2 border-slate-200 bg-white p-3 shadow-xs">
-        <canvas id="qr-canvas-modal" width="320" height="320" class="max-w-full"></canvas>
+      <!-- Paso: confirmar borrado -->
+      <form data-admin-step="confirm" class="dlg-step" novalidate hidden>
+        <h2 id="admin-title-confirm" class="dlg-title">¿Borrar todas las rondas?</h2>
+        <p id="admin-confirm-text" class="dlg-text dlg-text-strong">Se borrarán 0 rondas. Esta acción no se puede deshacer.</p>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn" data-admin-cancel>Cancelar</button>
+          <button id="admin-confirm-btn" type="submit" class="dlg-btn dlg-btn-primary">Borrar rondas</button>
+        </div>
+      </form>
+
+      <!-- Paso: cambiar contraseña -->
+      <form data-admin-step="change" class="dlg-step" novalidate hidden>
+        <h2 id="admin-title-change" class="dlg-title">Cambiar contraseña</h2>
+        <label class="dlg-field">
+          <span class="dlg-label">Contraseña actual</span>
+          <input id="admin-change-current" type="password" autocomplete="current-password" required class="dlg-input" />
+        </label>
+        <label class="dlg-field">
+          <span class="dlg-label">Nueva contraseña</span>
+          <input id="admin-change-new" type="password" autocomplete="new-password" minlength="6" required class="dlg-input" />
+        </label>
+        <label class="dlg-field">
+          <span class="dlg-label">Repite la nueva contraseña</span>
+          <input id="admin-change-confirm" type="password" autocomplete="new-password" minlength="6" required class="dlg-input" />
+        </label>
+        <p class="dlg-error" data-admin-error aria-live="polite"></p>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn" data-admin-goto="verify">Volver</button>
+          <button type="submit" class="dlg-btn dlg-btn-primary">Guardar contraseña</button>
+        </div>
+      </form>
+
+      <!-- Paso: sin Web Crypto (http en una IP de la red local) -->
+      <div data-admin-step="unsupported" class="dlg-step" hidden>
+        <h2 id="admin-title-unsupported" class="dlg-title">Reinicio no disponible aquí</h2>
+        <p class="dlg-text">La protección con contraseña necesita una conexión segura (https) o localhost. Abre el panel desde la dirección publicada para reiniciar las rondas.</p>
+        <div class="dlg-actions">
+          <button type="button" class="dlg-btn dlg-btn-primary" data-admin-cancel>Entendido</button>
+        </div>
       </div>
-
-      <p
-        id="qr-full-url"
-        class="mt-4 w-full break-all rounded-xl bg-slate-100 px-4 py-2.5 font-mono text-sm font-bold text-primary sm:text-base"
-      >
-        http://localhost:4321/normal-a-binomial/lanzar
-      </p>
     </div>
   </div>
 
@@ -513,3 +476,620 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     initLiveDashboardApp();
   </script>
 </BaseLayout>
+
+<style is:global>
+  /* =========================================================
+     /en-vivo — cabina proyectable. Escala de lectura:
+     etiquetas 16px, leyenda 14px, indicadores ≥ 44px.
+     ========================================================= */
+  .live {
+    --live-gap: 0.75rem;
+    --kpi-num: 2.75rem;
+    --emp-num: 3.25rem;
+    --cmp-num: 1.75rem;
+    --title-size: 1.75rem;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--live-gap);
+    width: 100%;
+    max-width: 120rem;
+    margin-inline: auto;
+    padding: var(--live-gap) 1rem 1.5rem;
+    overflow-x: clip;
+  }
+
+  /* ---------- Cabecera ---------- */
+  .live-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: var(--spacing-target); }
+  .live-title { font-size: var(--title-size); line-height: 1.15; font-weight: 600; letter-spacing: -0.005em; color: var(--color-ink); }
+  /* Proyección en pantalla completa: el cursor se oculta tras 3 s quieto (liveOverlays.ts). */
+  html.cursor-idle, html.cursor-idle * { cursor: none !important; }
+
+  /* ---------- Menú del docente (bajo peso visual) ---------- */
+  .manage { position: relative; flex: none; }
+  .manage-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--spacing-target);
+    height: var(--spacing-target);
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    color: var(--color-ink-muted);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  }
+  .manage-btn svg { width: 1.375rem; height: 1.375rem; }
+  .manage-btn:hover, .manage-btn[aria-expanded='true'] { background-color: var(--color-panel-raised); color: var(--color-ink); border-color: var(--color-line); }
+  .manage-menu {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    right: 0;
+    z-index: 40;
+    min-width: 19rem;
+    padding: 0.375rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-panel);
+    transform-origin: top right;
+  }
+  .manage-menu[hidden] { display: none; }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    min-height: var(--spacing-target);
+    padding: 0 0.75rem;
+    border-radius: var(--radius-control);
+    font-size: 1rem;
+    font-weight: 500;
+    text-align: left;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  .menu-item:hover:not(:disabled), .menu-item:focus-visible { background-color: var(--color-panel-raised); }
+  .menu-item:focus-visible { outline-offset: -2px; }
+  .menu-item:disabled { cursor: not-allowed; color: var(--color-ink-muted); opacity: 0.7; }
+  .menu-kbd {
+    min-width: 1.75rem;
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-mark);
+    font-size: 0.875rem;
+    color: var(--color-ink-muted);
+    text-align: center;
+  }
+  .menu-sep { height: 1px; margin: 0.375rem 0.25rem; background-color: var(--color-line); }
+  .live-toast {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    right: 0;
+    z-index: 30;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-control);
+    background-color: var(--color-panel-raised);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* ---------- Franja de indicadores ---------- */
+  .live-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-block: 1px solid var(--color-line);
+  }
+  .kpi {
+    position: relative;
+    display: block;
+    min-width: 0;
+    padding: 0.5rem 0.75rem 0.625rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  .kpi:hover { background-color: color-mix(in oklab, var(--color-panel) 70%, transparent); }
+  /* Capa del destello al cambiar el valor (solo opacidad, la anima liveArrivals.ts). */
+  .kpi-flash { position: absolute; inset: 0; background-color: var(--color-ink); opacity: 0; pointer-events: none; }
+  .kpi[aria-expanded='true'] { background-color: var(--color-panel); box-shadow: inset 0 0 0 2px var(--color-ink); }
+  .kpi:focus-visible { outline-offset: -3px; }
+  .kpi:nth-child(2n) { border-left: 1px solid var(--color-line); }
+  .kpi:nth-child(n + 3) { border-top: 1px solid var(--color-line); }
+  .kpi-label { display: flex; align-items: center; gap: 0.375rem; font-size: 1rem; line-height: 1.4; font-weight: 600; color: var(--color-ink-muted); }
+  .kpi-info { flex: none; width: 1rem; height: 1rem; color: var(--color-ink-muted); }
+  .kpi:hover .kpi-info, .kpi[aria-expanded='true'] .kpi-info { color: var(--color-ink); }
+  .kpi-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
+
+  /* Explicación (popover nativo: Esc, clic fuera y uno a la vez los da el navegador). */
+  .kpi-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    /* 100% del viewport sin la barra de scroll (100vw la incluye y desbordaría en móvil). */
+    width: min(32rem, calc(100% - 1rem));
+    padding: 0.875rem 1rem 1rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-panel-raised);
+    color: var(--color-ink);
+    overflow: visible;
+  }
+  .kpi-pop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+  .kpi-pop-title { padding-top: 0.5rem; font-size: 1.125rem; line-height: 1.3; font-weight: 600; }
+  .kpi-pop-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--spacing-target);
+    height: var(--spacing-target);
+    margin: -0.375rem -0.5rem 0 0;
+    border-radius: var(--radius-control);
+    color: var(--color-ink-muted);
+    cursor: pointer;
+  }
+  .kpi-pop-close:hover { background-color: var(--color-panel); color: var(--color-ink); }
+  .kpi-pop-close svg { width: 1rem; height: 1rem; }
+  .kpi-pop-text { margin-top: 0.25rem; font-size: 1rem; line-height: 1.5; color: var(--color-ink); }
+  .kpi-pop-formula {
+    margin-top: 0.625rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+    font-size: 1rem;
+    color: var(--color-ink);
+    white-space: pre-wrap;
+  }
+  .kpi-num {
+    font-size: var(--kpi-num);
+    line-height: 1.05;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+  }
+  .kpi-ref, .kpi-diff { font-size: 1rem; font-weight: 500; color: var(--color-ink-muted); white-space: nowrap; }
+  /* Sin datos el texto es prosa: Fira Sans, no Fira Code (Measured Mono Rule). */
+  .kpi-diff-idle { font-family: var(--font-sans); }
+
+  /* ---------- Gráfica ---------- */
+  .live-plot {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.75rem 0.75rem 0.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-panel);
+  }
+  .plot-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+  .plot-expr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 1.25rem; font-weight: 500; }
+  .expr-discrete { color: var(--color-ink); }
+  .expr-approx { color: var(--color-ink-muted); }
+  .expr-normal { color: var(--color-chart-normal); }
+
+  .chip-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: var(--spacing-target);
+    padding: 0 0.5rem 0 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-control);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  .chip-switch:hover { background-color: var(--color-panel-raised); }
+  .mini-track, .cc-track {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: 2.75rem;
+    height: 1.5rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line-strong);
+    background-color: var(--color-surface);
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  .mini-thumb, .cc-thumb {
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.1875rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-ink-muted);
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
+  [aria-checked='true'] > .mini-track,
+  [aria-checked='true'] > .cc-track { background-color: var(--color-ink); border-color: var(--color-ink); }
+  [aria-checked='true'] > .mini-track > .mini-thumb,
+  [aria-checked='true'] > .cc-track > .cc-thumb { transform: translateX(1.25rem); background-color: var(--color-surface); }
+
+  .plot-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.875rem; font-weight: 500; color: var(--color-ink-muted); }
+  .plot-legend li { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .sw { flex: none; display: inline-block; width: 0.875rem; height: 0.875rem; border-radius: var(--radius-mark); }
+  .sw-included { background: var(--color-chart-binomial); }
+  .sw-excluded { background: var(--color-chart-excluded); }
+  .sw-normal { height: 0.1875rem; width: 1.25rem; background: var(--color-chart-normal); }
+  .sw-area { background: var(--color-chart-normal-area); box-shadow: inset 0 0 0 1px var(--color-chart-normal); }
+  .sw-points { width: 0.75rem; height: 0.75rem; border-radius: 9999px; border: 2px solid var(--color-ink); background: var(--color-panel); }
+
+  .plot-canvas { position: relative; height: 55dvh; min-height: 20rem; }
+  .plot-empty {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    pointer-events: none;
+  }
+  .plot-empty.hidden { display: none; }
+  /* Sin tarjeta ni QR: el texto flota sobre la curva Normal tenue. */
+  .plot-empty-card { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; text-align: center; }
+  .plot-empty-title { font-size: clamp(1.25rem, 2.2vw, 2rem); font-weight: 600; color: var(--color-ink); }
+  .plot-empty-hint { font-size: 1rem; font-weight: 500; color: var(--color-ink-muted); }
+
+  /* ---------- Barra de controles (mismo lenguaje que "/") ---------- */
+  .live-ctrl { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  .ctrl-label { font-size: 1rem; font-weight: 600; color: var(--color-ink-muted); white-space: nowrap; }
+  .ctrl-k { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+  .ctrl-k .sim-slider { flex: 1 1 12rem; min-width: 10rem; }
+  .ctrl-value {
+    flex: none;
+    min-width: 2.75rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: var(--radius-control);
+    background-color: var(--color-ink);
+    color: var(--color-surface);
+    font-size: 1.25rem;
+    font-weight: 600;
+    text-align: center;
+  }
+  .ctrl-event { display: flex; align-items: center; gap: 0.75rem; }
+  .segmented {
+    display: inline-grid;
+    grid-template-columns: repeat(5, minmax(2.75rem, auto));
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-surface);
+  }
+  .segment {
+    min-height: var(--spacing-target);
+    padding: 0 0.5rem;
+    border-radius: var(--radius-control);
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--color-ink-muted);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-instant) var(--ease-standard);
+  }
+  .segment:hover { background-color: var(--color-panel-raised); color: var(--color-ink); }
+  .segment:active { transform: scale(0.97); }
+  .segment:focus-visible { outline-offset: -3px; }
+  .segment[aria-pressed='true'] { background-color: var(--color-ink); color: var(--color-surface); font-weight: 600; }
+
+  .ctrl-cc { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .cc-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--spacing-target);
+    padding: 0 0.25rem 0 0.5rem;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+  }
+  .cc-switch:hover .cc-track { border-color: var(--color-ink-muted); }
+  .cc-state { min-width: 5.5rem; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.04em; color: var(--color-ink); }
+  .cc-state[data-state='off'] { color: var(--color-ink-muted); }
+
+  /* ---------- Lateral: verificación y comparador ---------- */
+  .live-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-panel);
+  }
+  .side-title { font-size: 1.125rem; line-height: 1.3; font-weight: 600; color: var(--color-ink); }
+  .cond-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.5rem; }
+  .cond { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+  .cond-expr { font-size: 1.125rem; font-weight: 500; color: var(--color-ink); white-space: nowrap; }
+  .cond-level { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 1rem; font-weight: 600; color: var(--color-ink); }
+  .cond-level svg { flex: none; width: 1.125rem; height: 1.125rem; }
+  .cond[data-level='ok'] svg { color: var(--color-signal-ok); }
+  .cond[data-level='warn'] svg { color: var(--color-signal-warn); }
+  .cond[data-level='fail'] svg { color: var(--color-signal-fail); }
+
+  .cmp-emp { padding-top: 0.5rem; border-top: 1px solid var(--color-line); }
+  /* Envuelve solo si no cabe (móvil); en escritorio etiqueta y |Δ exacta| van en una línea. */
+  .cmp-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; font-size: 1rem; font-weight: 600; color: var(--color-ink-muted); }
+  .cmp-emp-num { font-size: var(--emp-num); line-height: 1.3; font-weight: 500; letter-spacing: -0.01em; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+  .cmp-meta { font-size: 1rem; font-weight: 500; color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .cmp-list { display: flex; flex-direction: column; border-top: 1px solid var(--color-line); }
+  /* Bloque denso: etiqueta + |Δ exacta| en una línea, número (y Z) debajo. */
+  .cmp-row { padding: 0.25rem 0; }
+  .cmp-row + .cmp-row { border-top: 1px solid var(--color-line); }
+  .cmp-name { white-space: nowrap; }
+  .cmp-state { color: var(--color-ink); font-weight: 600; }
+  .live-row[data-active='false'] .cmp-state { display: none; }
+  .cmp-delta { font-size: 1rem; font-weight: 600; color: var(--color-ink); white-space: nowrap; }
+  .cmp-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.75rem; min-width: 0; }
+  .cmp-num { font-size: var(--cmp-num); line-height: 1.3; font-weight: 500; color: var(--color-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cmp-err { font-size: 1rem; font-weight: 500; color: var(--color-ink-muted); white-space: nowrap; }
+  /* La aproximación activa se marca con texto («· en uso») y número en tinta; la otra queda atenuada.
+     Sin caja propia: dentro del panel no se anidan tarjetas. */
+  .live-row[data-active='false'] .cmp-num { color: var(--color-ink-muted); }
+
+  /* ---------- Últimas rondas ---------- */
+  /* Debajo de Verificación: rótulo y clave arriba, cuadrícula de chips debajo (la más reciente al final). */
+  .live-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-panel);
+  }
+  .feed-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+  .feed-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr));
+    align-content: start;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3125rem;
+    min-width: 0;
+    height: 2.25rem;
+    padding: 0 0.25rem;
+    border: 2px solid var(--chip-color, var(--color-line-strong));
+    border-radius: var(--radius-control);
+    background-color: var(--color-panel);
+    color: var(--color-ink);
+  }
+  .chip[data-level='ok'] { --chip-color: var(--color-signal-ok); }
+  .chip[data-level='warn'] { --chip-color: var(--color-signal-warn); }
+  .chip[data-level='fail'] { --chip-color: var(--color-signal-fail); }
+  .chip-icon { flex: none; width: 0.875rem; height: 0.875rem; color: var(--chip-color); }
+  .chip-num { font-size: 1.125rem; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .chip-key { display: flex; flex: none; align-items: center; gap: 0.625rem; font-size: 0.875rem; font-weight: 600; color: var(--color-ink-muted); white-space: nowrap; }
+  .chip-key > span { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .chip-key svg { width: 0.875rem; height: 0.875rem; }
+  .chip-key [data-level='ok'] svg { color: var(--color-signal-ok); }
+  .chip-key [data-level='warn'] svg { color: var(--color-signal-warn); }
+  .chip-key [data-level='fail'] svg { color: var(--color-signal-fail); }
+  .live-plot:has(#toggle-exact-points[aria-checked='false']) .legend-points { display: none; }
+  .chip-empty { grid-column: 1 / -1; font-size: 1rem; font-weight: 500; color: var(--color-ink-muted); }
+
+  /* ---------- QR de esquina ---------- */
+  .live { --qr-size: 7.5rem; }
+  .live-qr { display: flex; align-items: flex-end; }
+  .qr-corner {
+    position: relative;
+    display: flex;
+    padding: 0.375rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-panel);
+    text-align: left;
+    cursor: zoom-in;
+    transition: border-color var(--duration-fast) var(--ease-standard);
+  }
+  .qr-corner:hover { border-color: var(--color-line-strong); }
+  .qr-corner:hover .qr-paper { transform: scale(1.03); }
+  /* Papel blanco: el QR se lee igual con el tema oscuro. La zona de silencio
+     (4 módulos) ya está pintada en blanco dentro del canvas. */
+  .qr-paper {
+    flex: none;
+    display: block;
+    width: var(--qr-size);
+    height: var(--qr-size);
+    border-radius: var(--radius-control);
+    background-color: white;
+    overflow: hidden;
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
+  /* !important: la librería qrcode escribe width/height en línea sobre el canvas. */
+  .qr-canvas { display: block; width: 100% !important; height: 100% !important; image-rendering: pixelated; }
+  /* Insignia ⚠ sobre la esquina del QR: no ocupa ancho. */
+  .qr-badge {
+    position: absolute;
+    top: -0.5rem;
+    right: -0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-panel-raised);
+    color: var(--color-ink);
+  }
+  .qr-badge[hidden] { display: none; }
+  .qr-badge svg { width: 1rem; height: 1rem; }
+
+  /* ---------- Diálogos ---------- */
+  .dlg { position: fixed; inset: 0; z-index: 60; align-items: center; justify-content: center; padding: 1rem; }
+  .dlg.hidden { display: none; }
+  .dlg-backdrop { position: absolute; inset: 0; background-color: color-mix(in oklab, var(--color-surface) 90%, transparent); }
+  .dlg-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--spacing-target);
+    height: var(--spacing-target);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-control);
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  .dlg-close:hover { background-color: var(--color-panel-raised); }
+  .dlg-close svg { width: 1.125rem; height: 1.125rem; }
+  .dlg-close-abs { position: absolute; top: 0.75rem; right: 0.75rem; }
+
+  .qr-dlg-panel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1rem; outline: none; }
+  .qr-dlg-head { display: flex; align-items: center; gap: 1.5rem; }
+  .qr-dlg-title { font-size: clamp(1.5rem, 3.2vmin, 2.5rem); line-height: 1.15; font-weight: 600; color: var(--color-ink); text-align: center; }
+  .qr-paper-lg {
+    --qr-lg: min(70dvh, 70vw);
+    width: var(--qr-lg);
+    height: var(--qr-lg);
+    border-radius: var(--radius-panel);
+    transform-origin: 50% 50%;
+  }
+
+  .dlg-panel {
+    position: relative;
+    width: min(30rem, 100%);
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    padding: 1.5rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-panel);
+    outline: none;
+  }
+  .dlg-step { display: flex; flex-direction: column; gap: 1rem; }
+  .dlg-step[hidden] { display: none; }
+  .dlg-title { padding-right: 3rem; font-size: 1.375rem; line-height: 1.25; font-weight: 600; color: var(--color-ink); }
+  .dlg-text { font-size: 1rem; line-height: 1.55; color: var(--color-ink-muted); }
+  .dlg-text-strong { font-size: 1.125rem; font-weight: 600; color: var(--color-ink); }
+  .dlg-field { display: flex; flex-direction: column; gap: 0.375rem; }
+  .dlg-label { font-size: 1rem; font-weight: 600; color: var(--color-ink); }
+  .dlg-input {
+    min-height: var(--spacing-target);
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+    font-size: 1rem;
+    color: var(--color-ink);
+  }
+  .dlg-input:focus-visible { outline-offset: 1px; }
+  .dlg-input:disabled { opacity: 0.55; cursor: not-allowed; }
+  .dlg-input[aria-invalid='true'] { border-color: var(--color-ink); border-width: 2px; }
+  .dlg-error { min-height: 1.5rem; font-size: 1rem; font-weight: 600; color: var(--color-ink); }
+  .dlg-error:empty { min-height: 0; margin-top: -1rem; }
+  .dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+  .dlg-btn {
+    min-height: var(--spacing-target);
+    padding: 0 1rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-control);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-instant) var(--ease-standard);
+  }
+  .dlg-btn:hover:not(:disabled) { background-color: var(--color-panel-raised); }
+  .dlg-btn:active:not(:disabled) { transform: scale(0.98); }
+  .dlg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .dlg-btn-primary { border-color: var(--color-ink); background-color: var(--color-ink); color: var(--color-surface); }
+  .dlg-btn-primary:hover:not(:disabled) { background-color: var(--color-ink-muted); }
+  .dlg-btn-link { margin-right: auto; border-color: transparent; padding-inline: 0.5rem; text-decoration: underline; text-underline-offset: 0.2em; }
+
+  /* ---------- Tableta y móvil: columna con scroll ---------- */
+  @media (min-width: 640px) {
+    .live-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .kpi:nth-child(n + 2) { border-left: 1px solid var(--color-line); }
+    .kpi:nth-child(n + 3) { border-top: 0; }
+  }
+  @media (min-width: 768px) {
+    .live { padding-inline: 1.5rem; }
+    .live-ctrl { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 1.5rem; }
+    .ctrl-k { flex: 1 1 14rem; }
+  }
+
+  /* =========================================================
+     Escritorio / proyector: una sola pantalla, sin scroll.
+     ========================================================= */
+  @media (min-width: 1024px) and (min-height: 700px) {
+    .live {
+      height: 100dvh;
+      overflow: hidden;
+      grid-template-columns: auto minmax(0, 1fr) clamp(24rem, 26vw, 30rem);
+      /* Columna derecha en pila: Verificación (alto según contenido) y Últimas rondas (el resto). */
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'head head head'
+        'kpis kpis kpis'
+        'plot plot side'
+        'plot plot feed'
+        'qr   ctrl feed';
+      padding: var(--live-gap) 1.25rem;
+    }
+    .live > * { min-height: 0; }
+    .live-head { grid-area: head; }
+    .live-kpis { grid-area: kpis; }
+    .live-plot { grid-area: plot; }
+    /* Si no cabe en una fila, pasa a dos: nunca se solapan (antes, a 1024–1366 px). */
+    .live-ctrl { grid-area: ctrl; flex-wrap: wrap; row-gap: 0.5rem; }
+    .live-side { grid-area: side; }
+    .live-feed { grid-area: feed; overflow: hidden; }
+    .live-qr { grid-area: qr; }
+
+    .plot-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+    /* El operador ya dice qué es: el rótulo «Evento» queda solo para lectores de pantalla. */
+    .ctrl-event-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .cc-state { min-width: 0; }
+    .ctrl-k { flex: 1 1 18rem; }
+  }
+
+  /* Pantallas bajas (720p): se recorta aire, no tamaños de lectura. */
+  @media (min-width: 1024px) and (min-height: 700px) and (max-height: 800px) {
+    .live { --live-gap: 0.5rem; --emp-num: 2.5rem; --cmp-num: 1.75rem; }
+    .kpi { padding-block: 0.25rem 0.375rem; }
+    .live-side, .live-feed { gap: 0.375rem; padding-block: 0.5rem; }
+    /* Título y condiciones en una sola fila para ganar altura (sin quitar información). */
+    .live-side { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.75rem; }
+    .live-side > :not(.side-title, .cond-list) { grid-column: 1 / -1; }
+    .side-title { font-size: 1rem; }
+    .cond-expr { font-size: 1rem; }
+    /* Chips más densos: 7 por fila en la columna derecha, 24 sin scroll. */
+    .feed-strip { grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: 0.25rem; }
+    .chip { height: 1.75rem; gap: 0.1875rem; padding: 0 0.125rem; }
+    .chip-num { font-size: 1rem; }
+    .chip-icon { width: 0.75rem; height: 0.75rem; }
+  }
+
+  /* Paso de proyector (≥1600×900): crecen los números, no la estructura. */
+  @media (min-width: 1600px) and (min-height: 900px) {
+    .live { --qr-size: 8.5rem; --live-gap: 1rem; --kpi-num: 3.5rem; --emp-num: 3.5rem; --cmp-num: 2rem; --title-size: 2.25rem; }
+    .plot-expr { font-size: 1.5rem; }
+    .plot-legend { font-size: 1rem; }
+    .side-title { font-size: 1.375rem; }
+    .cond-expr { font-size: 1.375rem; }
+    .cmp-label, .cmp-err, .cmp-meta, .cmp-delta, .kpi-label, .kpi-ref, .kpi-diff, .ctrl-label { font-size: 1.125rem; }
+    .cc-state, .chip-key, .plot-legend { font-size: 1rem; }
+  }
+</style>

@@ -1,6 +1,7 @@
 import gsap from 'gsap';
-import QRCode from 'qrcode';
 import { withBase } from '../utils/paths';
+import { formatCount, formatSigned } from '../utils/format';
+import { initAdminReset, initKpiPopovers, initQr, initTeacherMenu, showToast } from './liveOverlays';
 import {
   computeEmpiricalStats,
   evaluateComparison,
@@ -10,15 +11,27 @@ import {
 } from '../utils/stats';
 import {
   addSimulatedRounds,
-  clearLocalRounds,
   exportRoundsToCSV,
   subscribeToRounds,
 } from '../services/roundsService';
 import { createLiveChart, type LiveChartController } from './liveChart';
 import { waitForChartFonts } from '../utils/fonts';
+import { P_SUCCESS, ROUND_SIZE } from '../config/round';
+import {
+  createCounter,
+  createEmptyState,
+  createRoundsAnnouncer,
+  createRoundsStrip,
+  flashIndicator,
+  isReducedMotion,
+} from './liveArrivals';
 
-const FIXED_N = 20;
-const FIXED_P = 0.5;
+const FIXED_N = ROUND_SIZE;
+const FIXED_P = P_SUCCESS;
+
+// Estilo en en-vivo.astro (.kpi-diff); el Δ se lee por su texto, sin color de semáforo.
+const KPI_DIFF_IDLE_CLASS = 'kpi-diff kpi-diff-idle';
+const KPI_DIFF_ACTIVE_CLASS = 'kpi-diff font-mono';
 
 function getRequiredElement<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -43,46 +56,36 @@ function formatDiscreteShort(k: number, type: ProbabilityType): string {
   }
 }
 
-function formatClockTime(timestamp: number): string {
-  const d = new Date(timestamp);
-  return d.toLocaleTimeString('es-CO', {
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+/** Datos de una llegada de rondas ya agrupada por el throttle. */
+interface Arrival {
+  added: RoundRecord[];
+  /** ≥ BATCH_MIN rondas a la vez ("Simular 50"): una sola transición, sin pulsos ni cascada. */
+  batch: boolean;
+  removed: boolean;
 }
 
-async function renderQrToCanvas(
-  canvas: HTMLCanvasElement,
-  url: string,
-  width: number
-): Promise<void> {
-  await QRCode.toCanvas(canvas, url, {
-    width,
-    margin: 1,
-    errorCorrectionLevel: 'M',
-    color: {
-      dark: '#0F172A',
-      light: '#FFFFFF',
-    },
-  });
-}
+/** Máximo 4 actualizaciones de la gráfica por segundo (throttle con disparo final). */
+const FLUSH_INTERVAL_MS = 250;
+const BATCH_MIN = 5;
+
+const formatInt = formatCount;
+const formatFixed2 = (v: number) => v.toFixed(2);
 
 export function initLiveDashboardApp(): void {
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
+  /** Rondas que se están mostrando (pueden ir hasta 250 ms por detrás de latestRounds). */
   let currentRounds: RoundRecord[] = [];
-  let previousTotalRounds: number | null = null;
-  let lastTopRoundId: string | null = null;
+  let latestRounds: RoundRecord[] = [];
+  let knownIds: Set<string> | null = null;
+  let pendingAdded: RoundRecord[] = [];
+  let pendingRemoved = false;
+  let flushTimer: number | undefined;
+  let lastFlush = -Infinity;
 
   let activeK = 12;
   let activeType: ProbabilityType = 'lte';
   let useCC = true;
   let showExactPoints = false;
-  let isModalOpen = false;
 
-  const btnOpenQrModal = getRequiredElement<HTMLButtonElement>('btn-open-qr-modal');
   const btnSimulate50 = getRequiredElement<HTMLButtonElement>('btn-simulate-50');
   const btnSimulateLabel = getRequiredElement<HTMLElement>('btn-simulate-label');
   const btnExportCsv = getRequiredElement<HTMLButtonElement>('btn-export-csv');
@@ -99,15 +102,13 @@ export function initLiveDashboardApp(): void {
   const liveDiscreteExpr = getRequiredElement<HTMLElement>('live-discrete-expr');
   const liveNormalExpr = getRequiredElement<HTMLElement>('live-normal-expr');
   const toggleExactPoints = getRequiredElement<HTMLButtonElement>('toggle-exact-points');
-  const toggleExactThumb = getRequiredElement<HTMLElement>('toggle-exact-thumb');
+  // El thumb se mueve por CSS ([aria-checked]); solo se comprueba que exista.
+  getRequiredElement<HTMLElement>('toggle-exact-thumb');
   const chartCanvas = getRequiredElement<HTMLCanvasElement>('live-collective-canvas');
   const emptyChartOverlay = getRequiredElement<HTMLElement>('empty-chart-overlay');
 
-  const qrSideCard = getRequiredElement<HTMLElement>('qr-side-card');
-  const qrShortUrl = getRequiredElement<HTMLElement>('qr-short-url');
-  const qrCanvasEmpty = getRequiredElement<HTMLCanvasElement>('qr-canvas-empty');
-  const qrCanvasSide = getRequiredElement<HTMLCanvasElement>('qr-canvas-side');
-  const qrCanvasModal = getRequiredElement<HTMLCanvasElement>('qr-canvas-modal');
+  const liveMain = document.querySelector<HTMLElement>('main.live');
+  const teacherMenuBtn = getRequiredElement<HTMLButtonElement>('btn-teacher-menu');
 
   const liveSliderK = getRequiredElement<HTMLInputElement>('live-slider-k');
   const liveBadgeK = getRequiredElement<HTMLElement>('live-badge-k');
@@ -115,11 +116,12 @@ export function initLiveDashboardApp(): void {
     document.querySelectorAll<HTMLButtonElement>('[data-live-prob-type]')
   );
   const liveToggleCC = getRequiredElement<HTMLButtonElement>('live-toggle-cc');
-  const liveToggleCCThumb = getRequiredElement<HTMLElement>('live-toggle-cc-thumb');
+  getRequiredElement<HTMLElement>('live-toggle-cc-thumb');
   const liveBadgeCC = getRequiredElement<HTMLElement>('live-badge-cc');
 
   const valEmpPct = getRequiredElement<HTMLElement>('live-emp-pct');
   const valEmpFrac = getRequiredElement<HTMLElement>('live-emp-frac');
+  const valEmpDelta = getRequiredElement<HTMLElement>('live-emp-delta');
   const valBinomPct = getRequiredElement<HTMLElement>('live-binom-pct');
   const rowLiveCC = getRequiredElement<HTMLElement>('row-live-cc');
   const rowLiveNoCC = getRequiredElement<HTMLElement>('row-live-nocc');
@@ -130,12 +132,6 @@ export function initLiveDashboardApp(): void {
   const errLiveNoCC = getRequiredElement<HTMLElement>('live-nocc-err');
 
   const recentFeedList = getRequiredElement<HTMLElement>('recent-rounds-feed');
-
-  const qrModal = getRequiredElement<HTMLElement>('qr-modal');
-  const qrModalBackdrop = getRequiredElement<HTMLElement>('qr-modal-backdrop');
-  const qrModalDialog = getRequiredElement<HTMLElement>('qr-modal-dialog');
-  const qrFullUrl = getRequiredElement<HTMLElement>('qr-full-url');
-  const btnCloseQrModal = getRequiredElement<HTMLButtonElement>('btn-close-qr-modal');
 
   let chartController: LiveChartController | null = null;
   // El canvas no se redibuja al llegar la fuente: se crea la gráfica cuando ya está cargada.
@@ -150,81 +146,22 @@ export function initLiveDashboardApp(): void {
     }
   });
 
+  // El QR codifica la URL de lanzamiento sobre el origen actual (respeta el base de Astro).
   const launchUrl = new URL(withBase('/lanzar'), window.location.origin).href;
-  const readableShortUrl = `${window.location.host}${withBase('/lanzar')}`;
-  qrShortUrl.textContent = readableShortUrl;
-  qrFullUrl.textContent = launchUrl;
+  const inertTargets = liveMain ? [liveMain] : [];
 
-  void Promise.all([
-    renderQrToCanvas(qrCanvasEmpty, launchUrl, 148),
-    renderQrToCanvas(qrCanvasSide, launchUrl, 96),
-    renderQrToCanvas(qrCanvasModal, launchUrl, 320),
-  ]);
-
-  function openQrModal(): void {
-    if (isModalOpen) {
-      return;
-    }
-    isModalOpen = true;
-    qrModal.classList.remove('hidden');
-    qrModal.classList.add('flex');
-
-    if (!prefersReducedMotion) {
-      gsap.fromTo(
-        qrModalBackdrop,
-        { autoAlpha: 0 },
-        { autoAlpha: 1, duration: 0.22, ease: 'power2.out', overwrite: 'auto' }
-      );
-      gsap.fromTo(
-        qrModalDialog,
-        { autoAlpha: 0, scale: 0.92, y: 12 },
-        {
-          autoAlpha: 1,
-          scale: 1,
-          y: 0,
-          duration: 0.28,
-          ease: 'back.out(1.5)',
-          overwrite: 'auto',
-          clearProps: 'transform',
-        }
-      );
-    } else {
-      gsap.set([qrModalBackdrop, qrModalDialog], { autoAlpha: 1 });
-    }
-  }
-
-  function closeQrModal(): void {
-    if (!isModalOpen) {
-      return;
-    }
-    isModalOpen = false;
-
-    if (!prefersReducedMotion) {
-      gsap.to(qrModalBackdrop, {
-        autoAlpha: 0,
-        duration: 0.18,
-        ease: 'power2.in',
-        overwrite: 'auto',
-      });
-      gsap.to(qrModalDialog, {
-        autoAlpha: 0,
-        scale: 0.95,
-        y: 8,
-        duration: 0.18,
-        ease: 'power2.in',
-        overwrite: 'auto',
-        onComplete: () => {
-          if (!isModalOpen) {
-            qrModal.classList.add('hidden');
-            qrModal.classList.remove('flex');
-          }
-        },
-      });
-    } else {
-      qrModal.classList.add('hidden');
-      qrModal.classList.remove('flex');
-    }
-  }
+  const qrDialog = initQr(launchUrl, inertTargets);
+  initKpiPopovers();
+  initTeacherMenu({
+    launchUrl,
+    isDialogOpen: () => qrDialog.isOpen() || adminDialog.isOpen(),
+  });
+  const adminDialog = initAdminReset({
+    opener: btnResetRounds,
+    fallbackFocus: teacherMenuBtn,
+    inertTargets,
+    getRoundCount: () => currentRounds.length,
+  });
 
   function buildCCMetaLabel(withCCResult: ComparisonResult): string {
     const { activeInterval, zScores } = withCCResult;
@@ -244,100 +181,37 @@ export function initLiveDashboardApp(): void {
     liveSliderK.value = String(activeK);
     liveBadgeK.textContent = String(activeK);
 
+    // El aspecto de botones e interruptores sale de aria-pressed / aria-checked (CSS de en-vivo.astro).
     for (const btn of typeButtons) {
       const t = btn.dataset.liveProbType as ProbabilityType | undefined;
-      const selected = t === activeType;
-      btn.setAttribute('aria-pressed', String(selected));
-      btn.classList.toggle('bg-primary', selected);
-      btn.classList.toggle('text-white', selected);
-      btn.classList.toggle('shadow-xs', selected);
-      btn.classList.toggle('text-slate-700', !selected);
-      btn.classList.toggle('hover:bg-slate-200/70', !selected);
+      btn.setAttribute('aria-pressed', String(t === activeType));
     }
 
     liveToggleCC.setAttribute('aria-checked', String(useCC));
-    liveToggleCC.classList.toggle('bg-primary', useCC);
-    liveToggleCC.classList.toggle('bg-slate-300', !useCC);
-    liveToggleCCThumb.classList.toggle('translate-x-4.5', useCC);
-    liveToggleCCThumb.classList.toggle('translate-x-0.5', !useCC);
     liveBadgeCC.textContent = useCC ? 'ACTIVA' : 'INACTIVA';
-    liveBadgeCC.className = useCC
-      ? 'rounded-md bg-primary/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary'
-      : 'rounded-md bg-alert/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-alert';
+    liveBadgeCC.dataset.state = useCC ? 'on' : 'off';
 
     toggleExactPoints.setAttribute('aria-checked', String(showExactPoints));
-    toggleExactPoints.classList.toggle('bg-valid', showExactPoints);
-    toggleExactPoints.classList.toggle('bg-slate-300', !showExactPoints);
-    toggleExactThumb.classList.toggle('translate-x-4.5', showExactPoints);
-    toggleExactThumb.classList.toggle('translate-x-0.5', !showExactPoints);
   }
 
-  function renderRecentFeed(rounds: RoundRecord[], shouldAnimateTop: boolean): void {
-    recentFeedList.innerHTML = '';
+  /* ---- Llegada de rondas ---- */
+  const strip = createRoundsStrip(recentFeedList);
+  const announcer = createRoundsAnnouncer(getRequiredElement<HTMLElement>('rounds-live'));
+  const emptyState = createEmptyState(emptyChartOverlay);
+  const kpiCards = {
+    rounds: kpiRoundsCard,
+    flips: getRequiredElement<HTMLElement>('kpi-flips-card'),
+    mean: getRequiredElement<HTMLElement>('kpi-mean-card'),
+    std: getRequiredElement<HTMLElement>('kpi-std-card'),
+  };
+  const counters = {
+    rounds: createCounter(kpiTotalRounds, formatInt, true),
+    flips: createCounter(kpiTotalFlips, formatInt, true),
+    mean: createCounter(kpiEmpMean, formatFixed2),
+    std: createCounter(kpiEmpStd, formatFixed2),
+  };
 
-    if (rounds.length === 0) {
-      const emptyLi = document.createElement('li');
-      emptyLi.className =
-        'rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-3 text-center text-xs font-medium text-slate-500';
-      emptyLi.textContent = 'Aún no se han recibido rondas.';
-      recentFeedList.appendChild(emptyLi);
-      lastTopRoundId = null;
-      return;
-    }
-
-    const sortedDesc = [...rounds]
-      .map((r, index) => ({ round: r, orderNumber: index + 1 }))
-      .sort((a, b) => b.round.createdAt - a.round.createdAt)
-      .slice(0, 4);
-
-    const newestId = sortedDesc[0]?.round.id ?? null;
-    const isNewTopItem = shouldAnimateTop && newestId !== null && newestId !== lastTopRoundId;
-    lastTopRoundId = newestId;
-
-    sortedDesc.forEach(({ round, orderNumber }, idx) => {
-      const li = document.createElement('li');
-      li.className =
-        'flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2';
-
-      const left = document.createElement('div');
-      left.className = 'flex items-center gap-2';
-
-      const numBadge = document.createElement('span');
-      numBadge.className =
-        'rounded-md bg-slate-200 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700';
-      numBadge.textContent = `#${orderNumber}`;
-
-      const countsText = document.createElement('span');
-      countsText.className = 'font-mono text-xs font-bold text-ink';
-      countsText.textContent = `${round.caras} Caras · ${round.sellos} Sellos`;
-
-      left.append(numBadge, countsText);
-
-      const timeSpan = document.createElement('span');
-      timeSpan.className = 'font-mono text-[11px] text-slate-500';
-      timeSpan.textContent = formatClockTime(round.createdAt);
-
-      li.append(left, timeSpan);
-      recentFeedList.appendChild(li);
-
-      if (idx === 0 && isNewTopItem && !prefersReducedMotion) {
-        gsap.fromTo(
-          li,
-          { y: -12, autoAlpha: 0, backgroundColor: 'rgba(79, 70, 229, 0.14)' },
-          {
-            y: 0,
-            autoAlpha: 1,
-            backgroundColor: 'rgba(248, 250, 252, 0.9)',
-            duration: 0.38,
-            ease: 'power2.out',
-            clearProps: 'transform,opacity,visibility,backgroundColor',
-          }
-        );
-      }
-    });
-  }
-
-  function renderAll(animateDataArrival = false): void {
+  function renderAll(arrival: Arrival | null = null): void {
     syncControlsState();
 
     const empirical = computeEmpiricalStats(currentRounds, activeK, activeType);
@@ -359,78 +233,56 @@ export function initLiveDashboardApp(): void {
         });
 
     const hasRounds = empirical.totalRounds > 0;
+    const animate = arrival !== null;
     btnExportCsv.disabled = !hasRounds;
 
-    emptyChartOverlay.classList.toggle('hidden', hasRounds);
-    emptyChartOverlay.classList.toggle('flex', !hasRounds);
+    // Estado vacío: curva tenue + "Esperando la primera ronda…"; se desvanece con la primera.
+    emptyState.set(!hasRounds, animate);
 
-    kpiTotalRounds.textContent = empirical.totalRounds.toLocaleString('es-CO');
-    kpiTotalFlips.textContent = empirical.totalFlips.toLocaleString('es-CO');
+    // Indicadores: cuentan hasta el valor nuevo y destellan si cambiaron. Sin datos, "—".
+    const changed = {
+      rounds: counters.rounds.set(hasRounds ? empirical.totalRounds : null, animate),
+      flips: counters.flips.set(hasRounds ? empirical.totalFlips : null, animate),
+      mean: counters.mean.set(hasRounds ? empirical.empiricalMean : null, animate),
+      std: counters.std.set(empirical.totalRounds > 1 ? empirical.empiricalStdDev : null, animate),
+    };
+    if (animate) {
+      for (const key of Object.keys(changed) as (keyof typeof changed)[]) {
+        if (changed[key]) {
+          flashIndicator(kpiCards[key]);
+        }
+      }
+    }
 
-    if (empirical.totalRounds === 0) {
-      kpiEmpMean.textContent = '—';
+    if (!hasRounds) {
       kpiMeanDiff.textContent = 'Esperando datos';
-      kpiMeanDiff.className = 'font-mono text-xs font-semibold text-slate-400';
+      kpiMeanDiff.className = KPI_DIFF_IDLE_CLASS;
     } else {
-      kpiEmpMean.textContent = empirical.empiricalMean.toFixed(2);
-      const diffMean = empirical.empiricalMean - activeTheoretical.mu;
-      const sign = diffMean >= 0 ? '+' : '';
-      kpiMeanDiff.textContent = `Δ = ${sign}${diffMean.toFixed(2)}`;
-      kpiMeanDiff.className =
-        Math.abs(diffMean) <= 0.6
-          ? 'font-mono text-xs font-bold text-emerald-700'
-          : 'font-mono text-xs font-bold text-amber-700';
+      kpiMeanDiff.textContent = `Δ ${formatSigned(empirical.empiricalMean - activeTheoretical.mu)}`;
+      kpiMeanDiff.className = KPI_DIFF_ACTIVE_CLASS;
     }
 
     if (empirical.totalRounds <= 1) {
-      kpiEmpStd.textContent = '—';
-      kpiStdDiff.textContent =
-        empirical.totalRounds === 1 ? 'Requiere N ≥ 2' : 'Esperando datos';
-      kpiStdDiff.className = 'font-mono text-xs font-semibold text-slate-400';
+      kpiStdDiff.textContent = empirical.totalRounds === 1 ? 'Requiere N ≥ 2' : 'Esperando datos';
+      kpiStdDiff.className = KPI_DIFF_IDLE_CLASS;
     } else {
-      kpiEmpStd.textContent = empirical.empiricalStdDev.toFixed(2);
-      const diffStd = empirical.empiricalStdDev - activeTheoretical.sigma;
-      const sign = diffStd >= 0 ? '+' : '';
-      kpiStdDiff.textContent = `Δ = ${sign}${diffStd.toFixed(2)}`;
-      kpiStdDiff.className =
-        Math.abs(diffStd) <= 0.45
-          ? 'font-mono text-xs font-bold text-emerald-700'
-          : 'font-mono text-xs font-bold text-amber-700';
+      kpiStdDiff.textContent = `Δ ${formatSigned(empirical.empiricalStdDev - activeTheoretical.sigma)}`;
+      kpiStdDiff.className = KPI_DIFF_ACTIVE_CLASS;
     }
-
-    if (
-      animateDataArrival &&
-      previousTotalRounds !== null &&
-      empirical.totalRounds > previousTotalRounds &&
-      !prefersReducedMotion
-    ) {
-      gsap.fromTo(
-        kpiRoundsCard,
-        { scale: 0.975, borderColor: '#4F46E5' },
-        {
-          scale: 1,
-          borderColor: '#E2E8F0',
-          duration: 0.36,
-          ease: 'back.out(1.6)',
-          overwrite: 'auto',
-          clearProps: 'transform,borderColor',
-        }
-      );
-    }
-
-    const roundsIncreased =
-      previousTotalRounds !== null && empirical.totalRounds > previousTotalRounds;
-    previousTotalRounds = empirical.totalRounds;
 
     liveDiscreteExpr.textContent = formatDiscreteShort(activeK, activeType);
     liveNormalExpr.textContent = activeTheoretical.activeInterval.label;
 
+    // La comparación principal de la página: empírica del salón frente a la Binomial exacta.
     if (!hasRounds) {
       valEmpPct.textContent = '—';
       valEmpFrac.textContent = '0 / 0 rondas';
+      valEmpDelta.textContent = 'vs. Binomial exacta';
     } else {
       valEmpPct.textContent = `${(empirical.empiricalProbability * 100).toFixed(2)}%`;
-      valEmpFrac.textContent = `${empirical.matchingRounds} / ${empirical.totalRounds} rondas`;
+      valEmpFrac.textContent = `${formatCount(empirical.matchingRounds)} / ${formatCount(empirical.totalRounds)} rondas`;
+      const gap = (empirical.empiricalProbability - activeTheoretical.exact) * 100;
+      valEmpDelta.textContent = `${formatSigned(gap)} pts vs. exacta`;
     }
 
     valBinomPct.textContent = `${(activeTheoretical.exact * 100).toFixed(2)}%`;
@@ -440,27 +292,13 @@ export function initLiveDashboardApp(): void {
 
     valLiveNoCCPct.textContent = `${(activeTheoretical.normalWithoutCC * 100).toFixed(2)}%`;
 
-    if (hasRounds) {
-      const empErrCC = Math.abs(activeTheoretical.normalWithCC - empirical.empiricalProbability);
-      const empErrNoCC = Math.abs(
-        activeTheoretical.normalWithoutCC - empirical.empiricalProbability
-      );
-      errLiveCC.textContent = `|Δ emp.|: ${(empErrCC * 100).toFixed(2)}%`;
-      errLiveNoCC.textContent = `|Δ emp.|: ${(empErrNoCC * 100).toFixed(2)}%`;
-    } else {
-      errLiveCC.textContent = `|Δ exacta|: ${(activeTheoretical.errorWithCC * 100).toFixed(2)}%`;
-      errLiveNoCC.textContent = `|Δ exacta|: ${(activeTheoretical.errorWithoutCC * 100).toFixed(2)}%`;
-    }
+    // Cada error mantiene un solo significado: aproximación Normal frente a la Binomial exacta.
+    // (La diferencia con el salón va bajo la empírica, en #live-emp-delta.)
+    errLiveCC.textContent = `|Δ exacta| ${(activeTheoretical.errorWithCC * 100).toFixed(2)}%`;
+    errLiveNoCC.textContent = `|Δ exacta| ${(activeTheoretical.errorWithoutCC * 100).toFixed(2)}%`;
 
-    rowLiveCC.className = useCC
-      ? 'rounded-xl border-2 border-primary bg-primary/6 px-3 py-2 transition-colors'
-      : 'rounded-xl border border-slate-200 bg-slate-50/75 px-3 py-2 opacity-85 transition-colors';
-
-    rowLiveNoCC.className = !useCC
-      ? 'rounded-xl border-2 border-alert bg-alert/6 px-3 py-2 transition-colors'
-      : 'rounded-xl border border-slate-200 bg-slate-50/75 px-3 py-2 opacity-85 transition-colors';
-
-    renderRecentFeed(currentRounds, roundsIncreased);
+    rowLiveCC.dataset.active = String(useCC);
+    rowLiveNoCC.dataset.active = String(!useCC);
 
     const chartInput = {
       k: activeK,
@@ -478,49 +316,33 @@ export function initLiveDashboardApp(): void {
         pendingChartInput = chartInput;
       }
     } else {
-      chartController.update(chartInput, animateDataArrival && !prefersReducedMotion);
+      // Llegada de datos: transición suave de barras; fuera de un lote, late la barra de cada ronda nueva.
+      const reduce = isReducedMotion();
+      const pulseX =
+        arrival && !arrival.batch && !reduce ? [...new Set(arrival.added.map((r) => r.caras))] : [];
+      chartController.update(chartInput, { animate: animate && !reduce, pulseX });
     }
   }
 
-  btnOpenQrModal.addEventListener('click', openQrModal);
-  qrSideCard.addEventListener('click', openQrModal);
-  emptyChartOverlay.addEventListener('click', openQrModal);
-  btnCloseQrModal.addEventListener('click', closeQrModal);
-  qrModalBackdrop.addEventListener('click', closeQrModal);
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isModalOpen) {
-      closeQrModal();
-    }
-  });
-
+  const SIMULATE_LABEL = 'Simular 50 rondas (demo)';
   btnSimulate50.addEventListener('click', async () => {
     btnSimulate50.disabled = true;
-    btnSimulateLabel.textContent = 'Generando...';
+    btnSimulateLabel.textContent = 'Generando…';
     await addSimulatedRounds(50);
-    btnSimulateLabel.textContent = '+50 añadidas ✓';
-    window.setTimeout(() => {
-      btnSimulateLabel.textContent = '+50 rondas (Respaldo)';
-      btnSimulate50.disabled = false;
-    }, 1200);
+    btnSimulateLabel.textContent = SIMULATE_LABEL;
+    btnSimulate50.disabled = false;
+    showToast('50 rondas simuladas añadidas');
   });
 
   btnExportCsv.addEventListener('click', () => {
     exportRoundsToCSV(currentRounds);
   });
 
-  btnResetRounds.addEventListener('click', () => {
-    const confirmed = window.confirm(
-      '¿Deseas borrar todas las rondas locales y reiniciar el experimento en vivo?'
-    );
-    if (confirmed) {
-      clearLocalRounds();
-    }
-  });
+  // btnResetRounds abre el diálogo con contraseña (initAdminReset en liveOverlays.ts).
 
   liveSliderK.addEventListener('input', () => {
     activeK = Math.min(FIXED_N, Math.max(0, Number.parseInt(liveSliderK.value, 10)));
-    renderAll(false);
+    renderAll(null);
   });
 
   for (const btn of typeButtons) {
@@ -530,35 +352,92 @@ export function initLiveDashboardApp(): void {
         return;
       }
       activeType = nextType;
-      renderAll(false);
+      renderAll(null);
     });
   }
 
   liveToggleCC.addEventListener('click', () => {
     useCC = !useCC;
-    renderAll(false);
+    renderAll(null);
   });
 
   toggleExactPoints.addEventListener('click', () => {
     showExactPoints = !showExactPoints;
-    renderAll(false);
+    renderAll(null);
   });
+
+  /**
+   * Rondas nuevas = ids que no estaban en la lista anterior (no por longitud: el mismo
+   * cambio puede llegar dos veces, por la pestaña y por BroadcastChannel). La carga
+   * inicial no anima. Las llegadas se agrupan: como mucho una actualización cada 250 ms.
+   */
+  function flushArrivals(): void {
+    flushTimer = undefined;
+    lastFlush = performance.now();
+    const ids = knownIds ?? new Set<string>();
+    const added = pendingAdded.filter((r) => ids.has(r.id));
+    const removed = pendingRemoved;
+    pendingAdded = [];
+    pendingRemoved = false;
+    if (added.length === 0 && !removed) {
+      return;
+    }
+
+    currentRounds = latestRounds;
+    const arrival: Arrival = { added, batch: added.length >= BATCH_MIN, removed };
+    if (removed) {
+      strip.rebuild(currentRounds);
+    } else {
+      strip.add(added, currentRounds.length, arrival.batch);
+    }
+    if (added.length > 0) {
+      announcer.push(added.length, currentRounds.length);
+    }
+    renderAll(arrival);
+  }
 
   subscribeToRounds((rounds) => {
-    const isInitial = previousTotalRounds === null;
-    currentRounds = rounds;
-    renderAll(!isInitial);
+    latestRounds = rounds;
+    const ids = new Set(rounds.map((r) => r.id));
+
+    if (knownIds === null) {
+      knownIds = ids;
+      currentRounds = rounds;
+      strip.rebuild(rounds);
+      renderAll(null);
+      return;
+    }
+
+    for (const r of rounds) {
+      if (!knownIds.has(r.id)) {
+        pendingAdded.push(r);
+      }
+    }
+    for (const id of knownIds) {
+      if (!ids.has(id)) {
+        pendingRemoved = true;
+        break;
+      }
+    }
+    knownIds = ids;
+
+    if ((pendingAdded.length > 0 || pendingRemoved) && flushTimer === undefined) {
+      flushTimer = window.setTimeout(flushArrivals, Math.max(0, lastFlush + FLUSH_INTERVAL_MS - performance.now()));
+    }
   });
 
-  if (!prefersReducedMotion) {
-    const entranceEls = document.querySelectorAll<HTMLElement>('[data-live-entrance]');
+  // Entrada: una sola pasada en orden de lectura (cabecera → indicadores → gráfica → resto).
+  // Con movimiento reducido no se anima nada: todo aparece en su sitio.
+  const entranceEls = document.querySelectorAll<HTMLElement>('[data-live-entrance]');
+  const mm = gsap.matchMedia();
+  mm.add('(prefers-reduced-motion: no-preference)', () => {
     gsap.from(entranceEls, {
-      y: 16,
-      autoAlpha: 0,
-      duration: 0.48,
-      stagger: 0.06,
-      ease: 'power2.out',
-      clearProps: 'transform,opacity,visibility',
+      y: 12,
+      opacity: 0,
+      duration: 0.5,
+      stagger: 0.05,
+      ease: 'expo.out',
+      clearProps: 'transform,opacity',
     });
-  }
+  });
 }
