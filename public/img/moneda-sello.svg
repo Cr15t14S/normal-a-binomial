@@ -1,76 +1,80 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Moneda Sello">
   <defs>
-    <linearGradient id="sello-outer-gold" x1="15%" y1="10%" x2="85%" y2="90%">
-      <stop offset="0%" stop-color="#FEF08A" />
-      <stop offset="35%" stop-color="#EAB308" />
-      <stop offset="70%" stop-color="#B45309" />
-      <stop offset="100%" stop-color="#FDE047" />
+    <linearGradient id="rim" x1="14%" y1="8%" x2="86%" y2="92%">
+      <stop offset="0" stop-color="#F1F2F3"/><stop offset=".35" stop-color="#CDD1D5"/>
+      <stop offset=".72" stop-color="#9DA4AA"/><stop offset="1" stop-color="#D4D8DB"/>
     </linearGradient>
-    <linearGradient id="sello-inner-silver" x1="20%" y1="15%" x2="80%" y2="85%">
-      <stop offset="0%" stop-color="#F8FAFC" />
-      <stop offset="35%" stop-color="#E2E8F0" />
-      <stop offset="70%" stop-color="#94A3B8" />
-      <stop offset="100%" stop-color="#CBD5E1" />
+    <linearGradient id="gold" x1="18%" y1="12%" x2="82%" y2="88%">
+      <stop offset="0" stop-color="#E4D3A0"/><stop offset=".4" stop-color="#C2A86B"/>
+      <stop offset=".78" stop-color="#97794A"/><stop offset="1" stop-color="#D2BD88"/>
     </linearGradient>
-    <radialGradient id="sello-sheen" cx="35%" cy="30%" r="65%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.5" />
-      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.06" />
-      <stop offset="100%" stop-color="#1E293B" stop-opacity="0.2" />
-    </radialGradient>
-    <linearGradient id="sello-emblem" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="55%" stop-color="#CBD5E1" />
-      <stop offset="100%" stop-color="#475569" />
+    <linearGradient id="inlay" x1="10%" y1="5%" x2="90%" y2="95%">
+      <stop offset="0" stop-color="#F4F5F6"/><stop offset=".5" stop-color="#C5CACE"/><stop offset="1" stop-color="#8B9298"/>
     </linearGradient>
+    <linearGradient id="raised" x1="10%" y1="5%" x2="90%" y2="95%">
+      <stop offset="0" stop-color="#F2E6BF"/><stop offset=".5" stop-color="#CDB475"/><stop offset="1" stop-color="#A38650"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="256" cy="256" r="252"/></clipPath>
+    <g id="legend"><path transform="translate(76.1 143.8) rotate(-58.04)" d="M-1.6 -15.2Q2 -15.2 4.2 -13.6Q6.3 -12 6.3 -7.7Q6.3 -3.4 4.2 -1.7Q2.1 0 -1.2 0L-5.5 0L-5.5 -15.2L-1.6 -15.2ZM-2.3 -12.8L-2.3 -2.4L-1 -2.4Q0.9 -2.4 1.9 -3.5Q2.9 -4.7 2.9 -7.7Q2.9 -9.7 2.4 -10.9Q1.9 -12 1 -12.4Q0.2 -12.8 -1.1 -12.8Z"/><path transform="translate(83.9 132.2) rotate(-54.26)" d="M1.6 -15.2L1.6 0L-1.6 0L-1.6 -15.2Z"/><path transform="translate(91.7 122.0) rotate(-50.80)" d="M0.3 -15.6Q1.9 -15.6 3.1 -15.1Q4.4 -14.6 5.4 -13.7L3.9 -11.9Q3 -12.5 2.2 -12.8Q1.4 -13.2 0.5 -13.2Q-0.5 -13.2 -1.1 -12.7Q-1.7 -12.3 -1.7 -11.5Q-1.7 -11 -1.5 -10.6Q-1.2 -10.2 -0.6 -9.9Q0 -9.6 1.3 -9.2Q3.6 -8.5 4.7 -7.4Q5.8 -6.4 5.8 -4.4Q5.8 -3 5.1 -1.9Q4.4 -0.9 3.1 -0.2Q1.7 0.4 -0.1 0.4Q-1.9 0.4 -3.3 -0.2Q-4.7 -0.8 -5.7 -1.8L-4 -3.6Q-3.2 -2.9 -2.2 -2.5Q-1.3 -2.1 -0.1 -2.1Q1 -2.1 1.8 -2.6Q2.5 -3.2 2.5 -4.2Q2.5 -4.8 2.2 -5.2Q2 -5.6 1.3 -5.9Q0.7 -6.3 -0.4 -6.6Q-2.9 -7.4 -4 -8.5Q-5.1 -9.5 -5.1 -11.3Q-5.1 -12.6 -4.4 -13.5Q-3.7 -14.5 -2.5 -15Q-1.3 -15.6 0.3 -15.6Z"/><path transform="translate(101.9 110.4) rotate(-46.62)" d="M5.8 -15.2L5.5 -12.7L1.6 -12.7L1.6 0L-1.6 0L-1.6 -12.7L-5.6 -12.7L-5.6 -15.2Z"/><path transform="translate(113.5 99.0) rotate(-42.23)" d="M-0.3 -6L-1.9 -6L-1.9 0L-5.1 0L-5.1 -15.2L-0.4 -15.2Q2.7 -15.2 4.2 -14.1Q5.7 -13 5.7 -10.7Q5.7 -9.2 5 -8.2Q4.3 -7.2 2.7 -6.6L6.7 0L3 0ZM-1.9 -8.2L-0.2 -8.2Q1.1 -8.2 1.7 -8.8Q2.4 -9.4 2.4 -10.7Q2.4 -11.8 1.7 -12.4Q1 -12.9 -0.5 -12.9L-1.9 -12.9Z"/><path transform="translate(123.8 90.2) rotate(-38.56)" d="M1.6 -15.2L1.6 0L-1.6 0L-1.6 -15.2Z"/><path transform="translate(134.7 82.1) rotate(-34.89)" d="M2.6 -8Q4.2 -7.8 5.1 -6.9Q6.1 -6.1 6.1 -4.4Q6.1 -2 4.4 -1Q2.7 0 -0.4 0L-5.2 0L-5.2 -15.2L-1 -15.2Q2.1 -15.2 3.8 -14.3Q5.4 -13.4 5.4 -11.3Q5.4 -10 4.6 -9.2Q3.8 -8.3 2.6 -8ZM-1.9 -12.9L-1.9 -9L-0.3 -9Q0.9 -9 1.5 -9.5Q2.1 -10 2.1 -11Q2.1 -12.1 1.4 -12.5Q0.8 -12.9 -0.7 -12.9ZM-0.4 -2.4Q1.1 -2.4 1.9 -2.8Q2.7 -3.3 2.7 -4.5Q2.7 -6.8 -0.1 -6.8L-1.9 -6.8L-1.9 -2.4L-0.4 -2.4Z"/><path transform="translate(149.5 72.7) rotate(-30.14)" d="M5.8 -5Q5.8 -3.4 5.1 -2.2Q4.5 -1 3.2 -0.3Q1.9 0.4 0 0.4Q-2.8 0.4 -4.3 -1.1Q-5.8 -2.6 -5.8 -5L-5.8 -15.2L-2.6 -15.2L-2.6 -5.2Q-2.6 -3.6 -2 -2.9Q-1.3 -2.1 0 -2.1Q1.3 -2.1 1.9 -2.9Q2.6 -3.6 2.6 -5.2L2.6 -15.2L5.8 -15.2Z"/><path transform="translate(164.6 64.7) rotate(-25.53)" d="M1.3 -15.6Q2.8 -15.6 3.8 -15.2Q4.9 -14.8 5.9 -13.9L4.3 -12.1Q3 -13.1 1.5 -13.1Q-0.1 -13.1 -1.1 -11.8Q-2 -10.5 -2 -7.6Q-2 -4.9 -1.1 -3.5Q-0.1 -2.2 1.5 -2.2Q2.4 -2.2 3.1 -2.5Q3.8 -2.8 4.6 -3.4L6.1 -1.6Q5.3 -0.7 4.1 -0.2Q2.9 0.4 1.4 0.4Q-0.6 0.4 -2.2 -0.6Q-3.7 -1.5 -4.6 -3.3Q-5.4 -5.1 -5.4 -7.6Q-5.4 -10.1 -4.6 -11.9Q-3.7 -13.7 -2.1 -14.6Q-0.6 -15.6 1.3 -15.6Z"/><path transform="translate(176.6 59.4) rotate(-21.98)" d="M1.6 -15.2L1.6 0L-1.6 0L-1.6 -15.2Z"/><path transform="translate(190.2 54.5) rotate(-18.08)" d="M0 -15.6Q2.1 -15.6 3.6 -14.6Q5.1 -13.7 6 -11.9Q6.8 -10.1 6.8 -7.6Q6.8 -5.1 6 -3.3Q5.1 -1.5 3.6 -0.6Q2.1 0.4 0 0.4Q-2.1 0.4 -3.6 -0.6Q-5.1 -1.5 -5.9 -3.3Q-6.8 -5.1 -6.8 -7.6Q-6.8 -10.1 -5.9 -11.9Q-5.1 -13.7 -3.6 -14.6Q-2.1 -15.6 0 -15.6ZM0 -13.2Q-1.7 -13.2 -2.5 -11.8Q-3.4 -10.5 -3.4 -7.6Q-3.4 -4.7 -2.5 -3.4Q-1.6 -2.1 0 -2.1Q1.7 -2.1 2.5 -3.4Q3.4 -4.7 3.4 -7.6Q3.4 -10.5 2.5 -11.8Q1.7 -13.2 0 -13.2ZM1.8 -20.8L3 -18.4L-2.2 -16.5L-3 -18.1Z"/><path transform="translate(208.1 49.5) rotate(-13.07)" d="M5.7 0L1.6 0L-3.3 -12.1Q-3.1 -10.5 -2.9 -9.1Q-2.8 -7.8 -2.8 -5.9L-2.8 0L-5.7 0L-5.7 -15.2L-1.7 -15.2L3.3 -3.1Q2.8 -6.1 2.8 -8.5L2.8 -15.2L5.7 -15.2Z"/><path transform="translate(234.4 45.1) rotate(-5.86)" d="M2.6 -8Q4.2 -7.8 5.1 -6.9Q6.1 -6.1 6.1 -4.4Q6.1 -2 4.4 -1Q2.7 0 -0.4 0L-5.2 0L-5.2 -15.2L-1 -15.2Q2.1 -15.2 3.8 -14.3Q5.4 -13.4 5.4 -11.3Q5.4 -10 4.6 -9.2Q3.8 -8.3 2.6 -8ZM-1.9 -12.9L-1.9 -9L-0.3 -9Q0.9 -9 1.5 -9.5Q2.1 -10 2.1 -11Q2.1 -12.1 1.4 -12.5Q0.8 -12.9 -0.7 -12.9ZM-0.4 -2.4Q1.1 -2.4 1.9 -2.8Q2.7 -3.3 2.7 -4.5Q2.7 -6.8 -0.1 -6.8L-1.9 -6.8L-1.9 -2.4L-0.4 -2.4Z"/><path transform="translate(247.9 44.2) rotate(-2.18)" d="M1.6 -15.2L1.6 0L-1.6 0L-1.6 -15.2Z"/><path transform="translate(262.1 44.1) rotate(1.65)" d="M5.7 0L1.6 0L-3.3 -12.1Q-3.1 -10.5 -2.9 -9.1Q-2.8 -7.8 -2.8 -5.9L-2.8 0L-5.7 0L-5.7 -15.2L-1.7 -15.2L3.3 -3.1Q2.8 -6.1 2.8 -8.5L2.8 -15.2L5.7 -15.2Z"/><path transform="translate(280.5 45.4) rotate(6.64)" d="M0.1 -15.6Q2.2 -15.6 3.7 -14.6Q5.2 -13.7 6 -11.9Q6.9 -10.1 6.9 -7.6Q6.9 -5.1 6 -3.3Q5.2 -1.5 3.7 -0.6Q2.2 0.4 0.1 0.4Q-2 0.4 -3.5 -0.6Q-5 -1.5 -5.9 -3.3Q-6.7 -5.1 -6.7 -7.6Q-6.7 -10.1 -5.8 -11.9Q-5 -13.7 -3.5 -14.6Q-2 -15.6 0.1 -15.6ZM0.1 -13.2Q-1.6 -13.2 -2.4 -11.8Q-3.3 -10.5 -3.3 -7.6Q-3.3 -4.7 -2.4 -3.4Q-1.5 -2.1 0.1 -2.1Q1.8 -2.1 2.6 -3.4Q3.4 -4.7 3.4 -7.6Q3.4 -10.5 2.6 -11.8Q1.8 -13.2 0.1 -13.2Z"/><path transform="translate(300.0 48.6) rotate(11.98)" d="M7.7 0L4.6 0L4.3 -6.2Q4.1 -8.9 4.1 -10.9Q4.1 -11.9 4.1 -12.4L1.5 -1.6L-1.5 -1.6L-4.3 -12.4Q-4.2 -11.1 -4.2 -9.4Q-4.2 -7.6 -4.3 -6.1L-4.6 0L-7.7 0L-6.6 -15.2L-2.4 -15.2L0.1 -4.7L2.4 -15.2L6.6 -15.2Z"/><path transform="translate(315.0 52.4) rotate(16.15)" d="M1.6 -15.2L1.6 0L-1.6 0L-1.6 -15.2Z"/><path transform="translate(327.6 56.5) rotate(19.74)" d="M3.2 0L2.4 -3.4L-2.4 -3.4L-3.3 0L-6.6 0L-2 -15.2L2 -15.2L6.6 0ZM-1.8 -5.8L1.7 -5.8L0 -12.8Z"/><path transform="translate(342.1 62.3) rotate(23.97)" d="M-0.8 -15.2L-0.8 -2.6L5.3 -2.6L4.9 0L-4 0L-4 -15.2Z"/><path transform="translate(360.7 71.7) rotate(29.59)" d="M0 -8.7Q0.8 -8.7 1.3 -8.1Q1.9 -7.6 1.9 -6.8Q1.9 -6 1.3 -5.5Q0.8 -4.9 0 -4.9Q-0.8 -4.9 -1.3 -5.5Q-1.9 -6 -1.9 -6.8Q-1.9 -7.6 -1.3 -8.1Q-0.8 -8.7 0 -8.7Z"/><path transform="translate(379.1 83.4) rotate(35.49)" d="M-4.8 0L-4.8 -11.6L-2.3 -11.6L-2.1 -10.2Q-1.3 -11.1 -0.4 -11.5Q0.5 -12 1.6 -12Q3.2 -12 4 -11.1Q4.8 -10.2 4.8 -8.5L4.8 0L1.9 0L1.9 -7.4Q1.9 -8.3 1.8 -8.8Q1.7 -9.3 1.4 -9.6Q1.1 -9.8 0.5 -9.8Q0 -9.8 -0.4 -9.6Q-0.8 -9.4 -1.2 -9Q-1.6 -8.7 -1.9 -8.3L-1.9 0Z"/><path transform="translate(404.8 105.0) rotate(44.57)" d="M4.7 -10.2L4.7 -7.9L-4.7 -7.9L-4.7 -10.2ZM4.7 -5.8L4.7 -3.4L-4.7 -3.4L-4.7 -5.8Z"/><path transform="translate(426.7 130.3) rotate(53.65)" d="M-0.6 -15.5Q1.1 -15.5 2.2 -15Q3.3 -14.4 3.9 -13.4Q4.4 -12.4 4.4 -11.2Q4.4 -10.3 4.1 -9.3Q3.8 -8.4 3 -7.4Q2.3 -6.4 1.1 -5.1Q-0.1 -3.9 -1.9 -2.3L4.8 -2.3L4.5 0L-5.3 0L-5.3 -2.1Q-3.7 -3.6 -2.5 -4.8Q-1.4 -6 -0.6 -6.8Q0.1 -7.7 0.6 -8.4Q1.1 -9.2 1.3 -9.8Q1.5 -10.4 1.5 -11Q1.5 -12.1 0.9 -12.7Q0.3 -13.3 -0.8 -13.3Q-1.8 -13.3 -2.4 -12.9Q-3.1 -12.5 -3.7 -11.7L-5.6 -13.1Q-4.7 -14.3 -3.5 -14.9Q-2.3 -15.5 -0.6 -15.5Z"/><path transform="translate(436.2 144.3) rotate(58.19)" d="M0 -15.5Q2.6 -15.5 4 -13.5Q5.3 -11.4 5.3 -7.6Q5.3 -3.9 4 -1.8Q2.6 0.3 0 0.3Q-2.6 0.3 -4 -1.8Q-5.3 -3.9 -5.3 -7.6Q-5.3 -11.4 -4 -13.5Q-2.6 -15.5 0 -15.5ZM0 -13.4Q-1.2 -13.4 -1.9 -12.1Q-2.5 -10.7 -2.5 -7.6Q-2.5 -5.9 -2.4 -4.8Q-2.2 -3.7 -2 -3Q-1.7 -2.4 -1.2 -2.1Q-0.7 -1.8 0 -1.8Q0.8 -1.8 1.4 -2.4Q2 -3 2.2 -4.2Q2.5 -5.5 2.5 -7.6Q2.5 -9.9 2.3 -11.1Q2 -12.4 1.5 -12.9Q0.9 -13.4 0 -13.4ZM1.9 -12.9L2.7 -11.1L-1.7 -2.2L-2.6 -3.7Z"/></g>
+    <mask id="legendCut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/><use href="#legend" fill="#000"/>
+    </mask>
+    <!-- Relieve: el mapa de alturas sale del alfa de las formas; luz desde arriba-izquierda. -->
+    <filter id="lit" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.5" result="soft"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" result="noise"/>
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1 0 0 0 0" result="noiseA"/>
+      <feComposite in="soft" in2="noiseA" operator="arithmetic" k1="0" k2="1" k3="0.05" k4="-0.02" result="height"/>
+      <feDiffuseLighting in="height" surfaceScale="8" diffuseConstant="1" lighting-color="#fff" result="diff">
+        <feDistantLight azimuth="225" elevation="48"/>
+      </feDiffuseLighting>
+      <feComponentTransfer in="diff" result="diffN">
+        <feFuncR type="linear" slope="0.67"/><feFuncG type="linear" slope="0.67"/><feFuncB type="linear" slope="0.67"/>
+      </feComponentTransfer>
+      <feSpecularLighting in="height" surfaceScale="8" specularConstant="0.9" specularExponent="40" lighting-color="#fff" result="spec">
+        <feDistantLight azimuth="225" elevation="48"/>
+      </feSpecularLighting>
+      <feComposite in="diffN" in2="spec" operator="arithmetic" k1="0" k2="1" k3="0.9" k4="-0.045"/>
+    </filter>
+    <!-- Cepillado y pátina muy leves. -->
+    <filter id="patina" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.015 0.65" numOctaves="3" seed="4" result="t"/>
+      <feColorMatrix in="t" type="matrix" values="0.5 0 0 0 0.66  0.5 0 0 0 0.66  0.5 0 0 0 0.66  0 0 0 0 1"/>
+    </filter>
   </defs>
-
-  <circle cx="256" cy="256" r="244" fill="#92400E" />
-  <circle cx="256" cy="256" r="238" fill="url(#sello-outer-gold)" stroke="#78350F" stroke-width="4" />
-  <circle cx="256" cy="256" r="222" fill="none" stroke="#78350F" stroke-width="3" stroke-dasharray="10 6" />
-
-  <circle cx="256" cy="256" r="184" fill="#475569" />
-  <circle cx="256" cy="256" r="178" fill="url(#sello-inner-silver)" stroke="#64748B" stroke-width="4" />
-  <circle cx="256" cy="256" r="178" fill="url(#sello-sheen)" />
-  <circle cx="256" cy="256" r="160" fill="none" stroke="#475569" stroke-opacity="0.45" stroke-width="2.5" />
-
-  <g transform="translate(256 218)">
-    <polygon
-      points="0,-60 52,-30 52,30 0,60 -52,30 -52,-30"
-      fill="#334155"
-      fill-opacity="0.14"
-      stroke="#334155"
-      stroke-width="3.5"
-      stroke-linejoin="round"
-    />
-    <polygon
-      points="0,-46 46,0 0,46 -46,0"
-      fill="url(#sello-emblem)"
-      stroke="#1E293B"
-      stroke-width="4"
-      stroke-linejoin="round"
-    />
-    <polygon
-      points="0,-20 20,0 0,20 -20,0"
-      fill="#FACC15"
-      stroke="#78350F"
-      stroke-width="3"
-      stroke-linejoin="round"
-    />
+  <!-- 1. Color plano: aro plateado, núcleo dorado desaturado -->
+  <circle cx="256" cy="256" r="252" fill="#4A5157"/>
+  <circle cx="256" cy="256" r="250" fill="url(#rim)"/>
+  <use href="#legend" fill="#4C5359"/>
+  <circle cx="256" cy="256" r="194" fill="#6F5A33"/>
+  <circle cx="256" cy="256" r="191" fill="url(#gold)"/>
+  <circle cx="256" cy="256" r="177" fill="none" stroke="#EBDDB0" stroke-width="5.4" stroke-linecap="round" stroke-dasharray="0 12.356"/>
+  <line x1="150" y1="306" x2="362" y2="306" stroke="#6B5530" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/>
+  
+  <g transform="translate(256 212)">
+    <polygon points="0,-62 54,-31 54,31 0,62 -54,31 -54,-31" fill="#000" fill-opacity=".1" stroke="#6B5530" stroke-opacity=".8" stroke-width="3.5" stroke-linejoin="round"/>
+    <polygon points="0,-48 48,0 0,48 -48,0" fill="url(#inlay)" stroke="#5B6268" stroke-width="3.5" stroke-linejoin="round"/>
+    <polygon points="0,-21 21,0 0,21 -21,0" fill="url(#raised)" stroke="#5E4A26" stroke-width="3" stroke-linejoin="round"/>
   </g>
-
-  <line x1="160" y1="308" x2="352" y2="308" stroke="#334155" stroke-opacity="0.5" stroke-width="2.5" stroke-linecap="round" />
-
-  <text
-    x="256"
-    y="354"
-    text-anchor="middle"
-    font-family="Inter, system-ui, -apple-system, sans-serif"
-    font-size="42"
-    font-weight="800"
-    letter-spacing="6"
-    fill="#1E293B"
-  >SELLO</text>
-
-  <circle cx="118" cy="256" r="5" fill="#78350F" />
-  <circle cx="394" cy="256" r="5" fill="#78350F" />
+  <path d="M182.7 317.7Q186.9 317.7 190 318.9Q193.1 320 195.6 322.5L191.5 327.3Q187.7 324.1 183.3 324.1Q181 324.1 179.7 325.1Q178.3 326 178.3 327.8Q178.3 329.1 178.9 329.8Q179.5 330.6 181 331.3Q182.5 332 185.5 333Q191.3 334.8 194 337.5Q196.7 340.2 196.7 345.1Q196.7 348.6 194.9 351.3Q193.1 354 189.8 355.4Q186.4 356.9 181.8 356.9Q177.2 356.9 173.7 355.5Q170.2 354 167.6 351.6L172.1 346.7Q174.3 348.5 176.6 349.4Q178.9 350.3 181.6 350.3Q184.3 350.3 185.9 349.1Q187.5 347.9 187.5 345.7Q187.5 344.3 186.9 343.4Q186.3 342.5 184.8 341.7Q183.4 340.9 180.6 340.1Q174.4 338.2 171.8 335.4Q169.2 332.7 169.2 328.5Q169.2 325.2 170.9 322.8Q172.6 320.3 175.7 319Q178.8 317.7 182.7 317.7ZM231.5 318.6L230.6 324.9L217.4 324.9L217.4 333.9L228.9 333.9L228.9 340.1L217.4 340.1L217.4 349.6L231.5 349.6L231.5 356L208.5 356L208.5 318.6ZM252.8 318.6L252.8 349L267.4 349L266.5 356L243.9 356L243.9 318.6ZM287.5 318.6L287.5 349L302.1 349L301.2 356L278.6 356L278.6 318.6ZM326.2 317.7Q334.2 317.7 338.6 322.8Q343.1 327.9 343.1 337.3Q343.1 343.4 341.1 347.8Q339 352.2 335.2 354.6Q331.4 356.9 326.2 356.9Q321 356.9 317.2 354.6Q313.4 352.3 311.4 347.9Q309.3 343.5 309.3 337.3Q309.3 331.2 311.4 326.8Q313.4 322.4 317.2 320Q321 317.7 326.2 317.7ZM326.2 324.1Q322.4 324.1 320.5 327.3Q318.6 330.4 318.6 337.3Q318.6 344.2 320.5 347.3Q322.4 350.4 326.2 350.4Q330.1 350.4 331.9 347.3Q333.8 344.2 333.8 337.3Q333.8 330.3 331.9 327.2Q330 324.1 326.2 324.1Z" fill="#2E2410"/>
+  <circle cx="106" cy="256" r="5" fill="#7A8187"/><circle cx="406" cy="256" r="5" fill="#7A8187"/>
+  <!-- 2. Luz: relieve (mezcla overlay) -->
+  <g clip-path="url(#disc)" style="mix-blend-mode:overlay" opacity=".95">
+    <g filter="url(#lit)">
+      <circle cx="256" cy="256" r="224" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="56" mask="url(#legendCut)"/>
+      <circle cx="256" cy="256" r="246" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="12"/>
+      <circle cx="256" cy="256" r="200" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="9"/>
+      <circle cx="256" cy="256" r="192" fill="#fff" fill-opacity=".28"/>
+      <circle cx="256" cy="256" r="177" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-dasharray="0 12.356"/>
+      
+  <g transform="translate(256 212)">
+    <polygon points="0,-62 54,-31 54,31 0,62 -54,31 -54,-31" fill="#fff" fill-opacity=".42"/>
+    <polygon points="0,-48 48,0 0,48 -48,0" fill="#fff" fill-opacity=".9" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
+    <polygon points="0,-21 21,0 0,21 -21,0" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+      <path d="M182.7 317.7Q186.9 317.7 190 318.9Q193.1 320 195.6 322.5L191.5 327.3Q187.7 324.1 183.3 324.1Q181 324.1 179.7 325.1Q178.3 326 178.3 327.8Q178.3 329.1 178.9 329.8Q179.5 330.6 181 331.3Q182.5 332 185.5 333Q191.3 334.8 194 337.5Q196.7 340.2 196.7 345.1Q196.7 348.6 194.9 351.3Q193.1 354 189.8 355.4Q186.4 356.9 181.8 356.9Q177.2 356.9 173.7 355.5Q170.2 354 167.6 351.6L172.1 346.7Q174.3 348.5 176.6 349.4Q178.9 350.3 181.6 350.3Q184.3 350.3 185.9 349.1Q187.5 347.9 187.5 345.7Q187.5 344.3 186.9 343.4Q186.3 342.5 184.8 341.7Q183.4 340.9 180.6 340.1Q174.4 338.2 171.8 335.4Q169.2 332.7 169.2 328.5Q169.2 325.2 170.9 322.8Q172.6 320.3 175.7 319Q178.8 317.7 182.7 317.7ZM231.5 318.6L230.6 324.9L217.4 324.9L217.4 333.9L228.9 333.9L228.9 340.1L217.4 340.1L217.4 349.6L231.5 349.6L231.5 356L208.5 356L208.5 318.6ZM252.8 318.6L252.8 349L267.4 349L266.5 356L243.9 356L243.9 318.6ZM287.5 318.6L287.5 349L302.1 349L301.2 356L278.6 356L278.6 318.6ZM326.2 317.7Q334.2 317.7 338.6 322.8Q343.1 327.9 343.1 337.3Q343.1 343.4 341.1 347.8Q339 352.2 335.2 354.6Q331.4 356.9 326.2 356.9Q321 356.9 317.2 354.6Q313.4 352.3 311.4 347.9Q309.3 343.5 309.3 337.3Q309.3 331.2 311.4 326.8Q313.4 322.4 317.2 320Q321 317.7 326.2 317.7ZM326.2 324.1Q322.4 324.1 320.5 327.3Q318.6 330.4 318.6 337.3Q318.6 344.2 320.5 347.3Q322.4 350.4 326.2 350.4Q330.1 350.4 331.9 347.3Q333.8 344.2 333.8 337.3Q333.8 330.3 331.9 327.2Q330 324.1 326.2 324.1Z" fill="#fff" fill-opacity=".85"/>
+    </g>
+  </g>
+  <!-- 3. Cepillado -->
+  <g clip-path="url(#disc)" style="mix-blend-mode:multiply" opacity=".3"><rect width="512" height="512" filter="url(#patina)"/></g>
 </svg>
