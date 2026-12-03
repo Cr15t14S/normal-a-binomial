@@ -9,7 +9,7 @@
  */
 import gsap from 'gsap';
 import QRCode from 'qrcode';
-import { clearLocalRounds } from '../services/roundsService';
+import { clearAllRounds } from '../services/roundsService';
 import {
   MIN_PASSWORD_LENGTH,
   changeAdminPassword,
@@ -523,6 +523,9 @@ export function initAdminReset(options: {
     for (const input of fieldsOf(s)) {
       input.disabled = value;
     }
+    for (const cancel of steps.get(s)?.querySelectorAll<HTMLButtonElement>('[data-admin-cancel]') ?? []) {
+      cancel.disabled = value;
+    }
   }
 
   function show(next: AdminStep): void {
@@ -678,13 +681,23 @@ export function initAdminReset(options: {
     pass.focus();
   });
 
-  steps.get('confirm')?.addEventListener('submit', (e) => {
+  steps.get('confirm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (pendingCount > 0) {
-      clearLocalRounds();
-      showToast(`${formatCount(pendingCount)} ${pendingCount === 1 ? 'ronda borrada' : 'rondas borradas'}`);
+    if (busy) return;
+    setError('confirm', '');
+    setBusy('confirm', true, 'Borrando…');
+    try {
+      if (pendingCount > 0) {
+        await clearAllRounds();
+        showToast(`${formatCount(pendingCount)} ${pendingCount === 1 ? 'ronda borrada' : 'rondas borradas'}`);
+      }
+      setBusy('confirm', false);
+      dialog.close();
+    } catch {
+      setError('confirm', 'No se pudieron borrar las rondas. Inténtalo de nuevo.');
+    } finally {
+      if (busy) setBusy('confirm', false);
     }
-    dialog.close();
   });
 
   steps.get('change')?.addEventListener('submit', async (e) => {
@@ -738,7 +751,7 @@ export function initAdminReset(options: {
   panel.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
     if (target.closest('[data-admin-cancel]')) {
-      dialog.close();
+      if (!busy) dialog.close();
       return;
     }
     const goto = target.closest<HTMLElement>('[data-admin-goto]')?.dataset.adminGoto as AdminStep | undefined;

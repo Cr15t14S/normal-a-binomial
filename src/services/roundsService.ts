@@ -1,10 +1,10 @@
 import { flipMultipleCoins } from '../utils/random';
 import type { RoundRecord } from '../utils/stats';
+import { ROUND_SIZE } from '../config/round';
 
 export const ROUNDS_STORAGE_KEY = 'binomial_demo_rounds';
 export const LIVE_CHANNEL_NAME = 'binomial-live-channel';
 const SIMULATED_LATENCY_MS = 250;
-const FIXED_ROUND_N = 20;
 
 type RoundsListener = (rounds: RoundRecord[]) => void;
 const inTabListeners = new Set<RoundsListener>();
@@ -92,8 +92,12 @@ export async function submitRound(
 }
 
 export function subscribeToRounds(
-  onUpdate: (rounds: RoundRecord[]) => void
+  onUpdate: (rounds: RoundRecord[]) => void,
+  // Parámetro opcional compatible hacia atrás. En la versión local nunca se invoca;
+  // lo usará la versión con Firestore para avisar de errores de conexión.
+  onError?: (error: unknown) => void
 ): () => void {
+  void onError;
   if (typeof window === 'undefined') {
     return () => {};
   }
@@ -140,7 +144,7 @@ export async function addSimulatedRounds(count: number): Promise<RoundRecord[]> 
   const added: RoundRecord[] = [];
 
   for (let i = 0; i < count; i++) {
-    const secuencia = flipMultipleCoins(FIXED_ROUND_N);
+    const secuencia = flipMultipleCoins(ROUND_SIZE);
     let caras = 0;
     for (const face of secuencia) {
       if (face === 'C') {
@@ -150,9 +154,9 @@ export async function addSimulatedRounds(count: number): Promise<RoundRecord[]> 
 
     added.push({
       id: generateRoundId(),
-      n: FIXED_ROUND_N,
+      n: ROUND_SIZE,
       caras,
-      sellos: FIXED_ROUND_N - caras,
+      sellos: ROUND_SIZE - caras,
       secuencia,
       createdAt: now + i,
     });
@@ -172,6 +176,11 @@ export function clearLocalRounds(): void {
 
   window.localStorage.removeItem(ROUNDS_STORAGE_KEY);
   broadcastChange({ type: 'rounds-cleared' });
+}
+
+/** Borra todas las rondas. Asíncrona para que la versión remota pueda fallar y el llamador lo maneje. */
+export async function clearAllRounds(): Promise<void> {
+  clearLocalRounds();
 }
 
 function escapeCsvCell(value: string | number): string {
