@@ -110,7 +110,9 @@ export function flashIndicator(card: HTMLElement): void {
 
 /* ========================= Tira de últimas rondas ========================= */
 
-export const STRIP_MAX = 24;
+export const STRIP_MAX = 500;
+/** Margen (px) bajo el cual se considera que el usuario está al final de la lista (lo más reciente). */
+const PIN_THRESHOLD_PX = 24;
 
 const ICONS = {
   ok: '<path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -144,11 +146,29 @@ export interface RoundsStrip {
  * corre en el sentido de lectura, como el eje de la gráfica).
  */
 export function createRoundsStrip(list: HTMLElement): RoundsStrip {
+  const capNote = document.getElementById('feed-cap-note');
+
   function renderEmpty(): void {
     const li = document.createElement('li');
     li.className = 'chip-empty';
     li.textContent = 'Aún no hay rondas';
     list.replaceChildren(li);
+  }
+
+  function updateNote(total: number): void {
+    if (!capNote) {
+      return;
+    }
+    const capped = total > STRIP_MAX;
+    capNote.hidden = !capped;
+    if (capped) {
+      capNote.textContent = `Mostrando las últimas ${formatCount(STRIP_MAX)} de ${formatCount(total)} rondas`;
+    }
+  }
+
+  /** ¿Está el usuario viendo lo más reciente (el final de la lista)? */
+  function isPinned(): boolean {
+    return list.scrollHeight - list.scrollTop - list.clientHeight <= PIN_THRESHOLD_PX;
   }
 
   function trim(): void {
@@ -159,24 +179,53 @@ export function createRoundsStrip(list: HTMLElement): RoundsStrip {
 
   return {
     rebuild(rounds) {
+      updateNote(rounds.length);
       if (rounds.length === 0) {
         renderEmpty();
         return;
       }
+      const pinned = list.querySelector('.chip') === null || isPinned();
+      const previousTop = list.scrollTop;
       const sorted = sortByArrival(rounds);
       const start = Math.max(0, sorted.length - STRIP_MAX);
-      list.replaceChildren(...sorted.slice(start).map((r, i) => createChip(r, start + i + 1)));
+      const fragment = document.createDocumentFragment();
+      for (let i = start; i < sorted.length; i++) {
+        fragment.append(createChip(sorted[i]!, i + 1));
+      }
+      list.replaceChildren(fragment);
+      // Al final si ya estaba al final (o es la primera carga); si no, conserva su posición.
+      list.scrollTop = pinned ? list.scrollHeight : previousTop;
     },
     add(added, total, batch) {
       if (added.length === 0) {
         return;
       }
+      updateNote(total);
+      const pinned = isPinned() || list.querySelector('.chip') === null;
       list.querySelector('.chip-empty')?.remove();
       const sorted = sortByArrival(added).slice(-STRIP_MAX);
       const firstOrdinal = total - sorted.length + 1;
+      const fragment = document.createDocumentFragment();
       const chips = sorted.map((r, i) => createChip(r, firstOrdinal + i));
-      list.append(...chips);
+      fragment.append(...chips);
+      // Si hay recorte y el usuario leía rondas anteriores, se ancla al primer chip visible:
+      // al recortarse el principio la cuadrícula se reacomoda y ese chip debe quedarse donde estaba.
+      const willTrim = list.children.length + chips.length > STRIP_MAX;
+      let anchor: HTMLElement | null = null;
+      let anchorOffset = 0;
+      if (!pinned && willTrim) {
+        const top = list.scrollTop;
+        anchor =
+          (Array.from(list.children) as HTMLElement[]).find((c) => c.offsetTop - list.offsetTop >= top) ?? null;
+        anchorOffset = anchor ? anchor.offsetTop - list.offsetTop - top : 0;
+      }
+      list.append(fragment);
       trim();
+      if (pinned) {
+        list.scrollTop = list.scrollHeight;
+      } else if (anchor?.isConnected) {
+        list.scrollTop = anchor.offsetTop - list.offsetTop - anchorOffset;
+      }
       const visible = chips.filter((c) => c.isConnected);
 
       if (reduced) {
