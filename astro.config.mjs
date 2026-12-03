@@ -2,7 +2,7 @@ import { defineConfig, fontProviders } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  site: "https://Cr15t14S.github.io",
+  site: "https://cr15t14s.github.io",
   base: "/normal-a-binomial",
   fonts: [
     {
