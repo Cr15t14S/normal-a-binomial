@@ -331,7 +331,7 @@ Cabina para proyectar en clase (1080p, legible desde el fondo del salón) con la
 - **Últimas rondas:** tira de hasta 24 chips, la más reciente a la derecha. Cada chip: número de caras en Fira Code, ícono ✓ (|z| ≤ 1) / ▲ (≤ 2) / ✕ (> 2) y borde del color del veredicto de `roundVerdict.ts`; clave visible junto al rótulo. Anuncio `aria-live` como máximo cada 5 s.
 - **QR:** uno solo, en la esquina, blanco con zona de silencio de 4 módulos. Al pulsarlo crece desde la esquina hasta min(70dvh, 70vw) (FLIP) en un diálogo con foco atrapado. Aviso con ícono y texto si el origen es local.
 - **Llegada de rondas:** detección por id; máximo 4 actualizaciones/s; ≥ 5 rondas a la vez = un lote (una transición, sin pulsos ni cascada). La barra de la ronda nueva late (sube y se asienta), los números cuentan y su celda destella en tinta, los chips entran con un pop. Sin efectos de pantalla completa. Con movimiento reducido: cambios directos con fundido breve.
-- **Docente:** menú con teclado (flechas, Esc); reinicio con contraseña (hash PBKDF2 local, bloqueo creciente) y confirmación con el número de rondas; F alterna pantalla completa y allí el cursor se oculta tras 3 s quieto.
+- **Docente:** menú con teclado (flechas, Esc); reinicio con la sesión de Google del docente (paso «Iniciar sesión con Google» si no hay sesión; «Cerrar sesión» en el menú) y confirmación con el número de rondas; F alterna pantalla completa y allí el cursor se oculta tras 3 s quieto.
 
 ### Paneles laterales
 Panel al 70 % con borde línea, radio panel, relleno gutter y título en label marfil apagado. El contenido son filas separadas por líneas de 1 px, nunca cajas anidadas.

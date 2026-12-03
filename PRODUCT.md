@@ -38,7 +38,7 @@ No es una calculadora ni un dashboard: es un instrumento de laboratorio para una
 - Tipografía fija: Fira Sans (interfaz y títulos) y Fira Code (datos, números y fórmulas). No se introduce otra familia.
 - Verde, ámbar y rojo se reservan exclusivamente para el semáforo de condiciones; ningún otro elemento los usa.
 - Interfaz en español.
-- Plan: tras el rediseño, conectar Firebase como almacenamiento compartido de las rondas, detrás de `src/services/roundsService.ts` (hoy localStorage + BroadcastChannel), y sustituir el candado local del docente por Firebase Auth con reglas de seguridad del servidor. La configuración y las claves no se guardan en el repositorio (será público).
+- Datos: las rondas viven en Firestore (detrás de `src/services/roundsService.ts`) y el docente inicia sesión con Google solo para reiniciar; la autorización la imponen las reglas de Firestore (`firebase/`). La configuración web de Firebase es pública; nunca se guardan claves de servicio, tokens ni el correo del docente en el repositorio.
 - Abierto (no decidido): `stats.ts` evalúa hoy las condiciones de forma binaria (válida / no válida). Qué dispara el estado ámbar del semáforo está por definir.
 
 ## Brand Commitments
