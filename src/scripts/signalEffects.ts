@@ -27,6 +27,14 @@ export interface SignalEffectTargets {
   vignette: HTMLElement;
 }
 
+export interface SignalEffectOptions {
+  /**
+   * Cada play() reproduce el efecto aunque repita el nivel anterior o llegue antes de 400 ms.
+   * Lo usa /lanzar (un veredicto por ronda). Por defecto es false: "/" no cambia.
+   */
+  replay?: boolean;
+}
+
 export interface SignalEffects {
   /** Registra el nivel inicial sin efecto (carga de la página). */
   prime: (level: ConditionLevel) => void;
@@ -36,7 +44,11 @@ export interface SignalEffects {
 
 const THROTTLE_MS = 400;
 
-export function createSignalEffects(targets: SignalEffectTargets): SignalEffects {
+export function createSignalEffects(
+  targets: SignalEffectTargets,
+  options: SignalEffectOptions = {}
+): SignalEffects {
+  const replay = options.replay === true;
   const { plot, frameGlow, chip, vignette } = targets;
   const all = [plot, frameGlow, chip, vignette];
 
@@ -133,6 +145,17 @@ export function createSignalEffects(targets: SignalEffectTargets): SignalEffects
     if (pending) {
       pending.kill();
       pending = null;
+    }
+
+    if (replay && currentLevel !== null) {
+      stopActive();
+      const replayLevel = currentLevel;
+      lastPlayedLevel = replayLevel;
+      lastAt = performance.now();
+      ctx.add(() => {
+        active = buildTimeline(replayLevel);
+      });
+      return;
     }
 
     const level = currentLevel;
