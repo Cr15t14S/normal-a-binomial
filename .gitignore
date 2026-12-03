@@ -15,3 +15,16 @@ node_modules/
 # Bytecode de Python (lo generan los scripts de las skills al ejecutarse)
 __pycache__/
 *.pyc
+
+# Variables de entorno y secretos (nunca al repositorio)
+.env*
+!.env.example
+*.pem
+serviceAccount*.json
+
+# Temporales y capturas locales
+*.log
+*.tmp
+*.bak
+.vscode/
+Thumbs.db
