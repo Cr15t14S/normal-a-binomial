@@ -137,7 +137,7 @@ La interfaz es una hoja de papel de probabilidad sobre la que se dibuja un exper
 
 Es una herramienta de operación, pensada para proyectarse en clase y para usarse en el celular. En escritorio es una cabina de una sola pantalla (100dvh, sin scroll) con la gráfica en el centro y el mayor espacio posible. En móvil es una columna que se lee de arriba abajo. La densidad es alta pero ordenada: cifras en Fira Code tabular, etiquetas cortas y separadores finos en lugar de cajas dentro de cajas.
 
-El color tiene significado o no aparece. Marfil es la binomial y el texto, cian es la normal, y verde/ámbar/rojo existen solo para el semáforo de condiciones.
+El color tiene significado o no aparece. Marfil es la binomial y el texto, cian es la normal, y verde/ámbar/rojo existen solo para el semáforo de condiciones de "/" y, en "/lanzar", para el resultado de cada tirada y el veredicto de fin de ronda.
 
 **Key Characteristics:**
 - Fondo de papel milimetrado en tinta azul-cian; paneles un escalón más claros.
@@ -276,6 +276,17 @@ Muestra el estado con ícono SVG (círculo con check, triángulo o círculo con 
 - **Rojo persistente:** el marco de la gráfica conserva un borde rojo sutil mientras dure.
 - **Anuncios:** `aria-live="polite"` para verde y ámbar, `role="alert"` para rojo, solo al cambiar de nivel.
 
+### Lanzar moneda («/lanzar»)
+Una columna centrada (máx. 32 rem) en el mismo papel de probabilidad: cabecera delgada, moneda protagonista sin tarjeta, contadores, tira de progreso, veredicto y dock. En 390×844 cabe sin scroll; bajo 700 px de alto se permite scroll antes que apretar la moneda.
+- **Moneda:** tamaño único `--coin-size = clamp(11rem, min(78vw, 35dvh), 24rem)` (lado menor de la ventana); grosor, perspectiva, sombra y blur escalan con él. Es tocable solo con `(pointer: coarse)` (`role="button"`, Enter/Espacio); con mouse no es clicable ni cambia el cursor.
+- **Contadores:** «Caras» (verde, ✓) y «Sellos» (rojo, ✕) sin caja: etiqueta, número en Fira Code `tabular-nums` y un filete superior del color al 45 %.
+- **Tira de progreso:** una lista `ol` de n casillas (n sale de `config/round.ts`). Cara = relleno verde con ✓, sello = relleno rojo con ✕, pendiente en gris tenue, la actual con anillo de marfil de 2 px (`aria-current="step"`). Cada casilla expone «Tirada 3: cara».
+- **Dock:** anclado abajo (zona del pulgar, `env(safe-area-inset-bottom)`), botones de 56 px lado a lado: «Lanzar 1 moneda» relleno marfil y «Completar ronda» con contorno. Bajo 640 px usan textos cortos («Lanzar 1», «Completar +N») con el aria-label completo. Encima, el control segmentado de velocidad ×1 / ×1.5 / ×2 (`aria-pressed`, objetivos de 44 px), siempre activo.
+- **Ritmo:** una sola línea de tiempo GSAP por ronda; ~0.4 s por tirada a ×1 (≈8 s la ronda), y la velocidad solo cambia `timeScale`. `submitRound` se llama al terminar la animación.
+- **Feedback por tirada (~300 ms / velocidad):** halo de color tras la moneda, pulso del contador, casilla con pop 0.8 → 1 y conteo breve. Máximo un halo cada 340 ms (≤ 3 destellos por segundo).
+- **Veredicto de fin de ronda:** z = (caras − n·p)/√(n·p·(1−p)). |z| ≤ 1 verde «Resultado típico» (pulso de borde); ≤ 2 ámbar «Resultado algo inusual» (sacudida de 4 px, viñeta a 0.35); > 2 rojo «Resultado muy inusual (más de 2σ)» (sacudida de 10 px, viñeta a 0.55 y borde rojo que se queda hasta la siguiente ronda). Aviso bajo la tira con ícono + texto + «Z = 1.79», de alto reservado (2 líneas). `aria-live="polite"` en verde/ámbar, `role="alert"` en rojo; vibración opcional (30 / 40-60-40 / 80-50-80-50-120 ms) y nunca con movimiento reducido. Reutiliza `signalEffects.ts` (`replay: true`) y la viñeta compartida de `global.css`; se mantiene el aviso unos 2.2 s antes del resumen.
+- **Movimiento reducido:** sin sacudida ni escala; borde de color de ~300 ms, el halo pasa a contorno y la moneda cambia de cara con fundido.
+
 ### Paneles laterales
 Panel al 70 % con borde línea, radio panel, relleno gutter y título en label marfil apagado. El contenido son filas separadas por líneas de 1 px, nunca cajas anidadas.
 - **Parámetros:** definición a la izquierda en note y valor mono a la derecha.
@@ -293,7 +304,7 @@ Panel al 70 % con borde línea, radio panel, relleno gutter y título en label m
 ### Don't:
 - **Don't** usar dashboards SaaS genéricos, degradados índigo o morados, glassmorphism, neón gamer, tarjetas anidadas ni íconos redondos sobre cada título.
 - **Don't** usar negro puro ni blanco puro: la tinta y el marfil son el rango completo.
-- **Don't** usar verde, ámbar o rojo fuera del semáforo y sus avisos.
+- **Don't** usar verde, ámbar o rojo fuera del semáforo, el resultado de cada tirada y el veredicto de ronda.
 - **Don't** introducir otra familia tipográfica que no sea Fira Sans o Fira Code.
 - **Don't** poner etiquetas sobre los títulos («eyebrows»), numerar secciones ni añadir sombras.
 - **Don't** dejar que un panel, un aviso o la tarjeta de Bartoš empuje, redimensione o tape la gráfica.

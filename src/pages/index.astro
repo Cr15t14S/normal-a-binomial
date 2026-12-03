@@ -344,23 +344,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .frame-glow[data-level="warn"] { --glow: var(--color-signal-warn); }
   .frame-glow[data-level="fail"] { --glow: var(--color-signal-fail); }
 
-  /* Viñeta: bordes de la pantalla, centro transparente. Solo se anima su opacidad. */
-  .signal-vignette {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0;
-    --vignette: var(--color-signal-warn);
-    background: radial-gradient(
-      ellipse 75% 70% at 50% 50%,
-      transparent 55%,
-      color-mix(in oklab, var(--vignette) 55%, transparent) 85%,
-      var(--vignette) 100%
-    );
-  }
-  .signal-vignette[data-level="fail"] { --vignette: var(--color-signal-fail); }
-  .signal-vignette[data-level="ok"] { --vignette: var(--color-signal-ok); }
   .cockpit > :not(.cockpit-frame) { position: relative; z-index: 1; }
 
   /* Móvil: el marco solo abraza expresiones + gráfica. */

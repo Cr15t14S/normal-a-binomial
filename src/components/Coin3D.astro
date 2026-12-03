@@ -22,15 +22,17 @@ const selloUrl = withBase(selloPath);
 const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
 ---
 
-<div class="coin-scene relative flex flex-col items-center justify-center py-3 select-none">
-  <div id="coin-rig" class="coin-rig relative h-36 w-36 sm:h-40 sm:w-40">
+<div id="coin-scene" class="coin-scene relative flex flex-col items-center justify-center select-none">
+  <div id="coin-halo" class="coin-halo" data-face="C" aria-hidden="true"></div>
+
+  <div id="coin-rig" class="coin-rig relative">
     <div id="coin-rotor" class="coin-rotor relative h-full w-full">
       {
         edgeOffsets.map((z) => (
           <div
             aria-hidden="true"
-            class="coin-edge-layer pointer-events-none absolute inset-[2px] rounded-full"
-            style={`transform: translateZ(${z}px);`}
+            class="coin-edge-layer pointer-events-none absolute rounded-full"
+            style={`transform: translateZ(calc(var(--coin-u) * ${z}));`}
           />
         ))
       }
@@ -62,16 +64,58 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
   <div
     id="coin-shadow"
     aria-hidden="true"
-    class="coin-shadow mt-3 h-3.5 w-28 rounded-full"
+    class="coin-shadow rounded-full"
   ></div>
 </div>
 
 <style>
+  /* Tamaño único de la moneda: por el lado menor de la ventana (78vw en vertical,
+     46dvh/42dvh en horizontal o bajo), con suelo y techo. Todo lo demás se deriva de él.
+     --coin-u = tamaño / 144 (la moneda original), unidad para grosor, sombra y blur. */
   .coin-scene {
+    --coin-size: clamp(11rem, min(78vw, 35dvh), 24rem);
+    --coin-u: calc(var(--coin-size) / 144);
     --coin-edge-color: #D97706;
     --coin-edge-highlight: #FDE047;
     --coin-edge-shadow: #92400E;
-    perspective: 950px;
+    perspective: calc(var(--coin-size) * 6.6);
+  }
+
+  /* Solo cuando el script la vuelve tocable (puntero táctil). */
+  .coin-scene[role='button'] { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .coin-scene[aria-disabled='true'] { cursor: default; }
+
+  /* Halo por tirada: aro de color detrás de la moneda. Solo se anima transform y opacity. */
+  .coin-halo {
+    --halo: var(--color-signal-ok);
+    /* 1.4 × la moneda, pero nunca más ancho que la ventana (evita el desborde horizontal). */
+    --halo-d: min(calc(var(--coin-size) * 1.4), calc(100vw - 2rem));
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: var(--halo-d);
+    height: var(--halo-d);
+    margin-left: calc(var(--halo-d) * -0.5);
+    margin-top: calc((var(--coin-size) - var(--halo-d)) * 0.5);
+    border-radius: 9999px;
+    opacity: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      circle closest-side,
+      transparent 70%,
+      color-mix(in oklab, var(--halo) 50%, transparent) 83%,
+      transparent 100%
+    );
+  }
+  .coin-halo[data-face='S'] {
+    --halo: var(--color-signal-fail);
+  }
+  /* Movimiento reducido: el halo pasa a ser un contorno de color. */
+  @media (prefers-reduced-motion: reduce) {
+    .coin-halo {
+      background: none;
+      border: 3px solid var(--halo);
+    }
   }
 
   .coin-rig,
@@ -80,7 +124,18 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
     will-change: transform;
   }
 
+  .coin-rig {
+    width: var(--coin-size);
+    height: var(--coin-size);
+  }
+
+  .coin-rotor {
+    width: 100%;
+    height: 100%;
+  }
+
   .coin-edge-layer {
+    inset: calc(var(--coin-u) * 2);
     background: linear-gradient(
       135deg,
       var(--coin-edge-highlight) 0%,
@@ -96,21 +151,24 @@ const edgeOffsets = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
   }
 
   .coin-face-front {
-    transform: translateZ(5.5px);
+    transform: translateZ(calc(var(--coin-u) * 5.5));
   }
 
   .coin-face-back {
-    transform: rotateX(180deg) translateZ(5.5px);
+    transform: rotateX(180deg) translateZ(calc(var(--coin-u) * 5.5));
   }
 
   .coin-shadow {
+    width: calc(var(--coin-size) * 0.78);
+    height: calc(var(--coin-size) * 0.1);
+    margin-top: calc(var(--coin-size) * 0.08);
     background: radial-gradient(
       ellipse at center,
-      rgba(15, 23, 42, 0.36) 0%,
-      rgba(15, 23, 42, 0.14) 55%,
-      rgba(15, 23, 42, 0) 100%
+      rgba(0, 0, 0, 0.55) 0%,
+      rgba(0, 0, 0, 0.22) 55%,
+      rgba(0, 0, 0, 0) 100%
     );
-    filter: blur(4px);
+    filter: blur(calc(var(--coin-u) * 4px));
     opacity: 0.85;
     will-change: transform, opacity, filter;
   }

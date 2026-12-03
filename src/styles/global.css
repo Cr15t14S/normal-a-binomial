@@ -333,3 +333,22 @@ input[type="range"].sim-slider:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
+
+/* Viñeta de pantalla compartida por "/" y "/lanzar" (la anima signalEffects.ts). */
+.signal-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  --vignette: var(--color-signal-warn);
+  background: radial-gradient(
+    ellipse 75% 70% at 50% 50%,
+    transparent 55%,
+    color-mix(in oklab, var(--vignette) 55%, transparent) 85%,
+    var(--vignette) 100%
+  );
+}
+.signal-vignette[data-level="fail"] { --vignette: var(--color-signal-fail); }
+.signal-vignette[data-level="ok"] { --vignette: var(--color-signal-ok); }
+
