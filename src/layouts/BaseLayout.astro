@@ -1,4 +1,5 @@
 ---
+import { Font } from 'astro:assets';
 import '../styles/global.css';
 import Navbar from '../components/Navbar.astro';
 
@@ -6,28 +7,34 @@ interface Props {
   title: string;
   description?: string;
   hideNav?: boolean;
+  /** Tema de la página. Solo fija `data-theme` en <html>; los colores se definen aparte. */
+  theme?: 'light' | 'dark';
 }
 
 const {
   title,
   description = 'Proyecto educativo interactivo sobre la Aproximación Normal a la Distribución Binomial.',
   hideNav = false,
+  theme = 'light',
 } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme={theme}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <title>{title}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
+    <!-- Precarga solo lo que pinta la primera vista (latín 400 y 600); el resto se pide bajo demanda. -->
+    <Font
+      cssVariable="--font-fira-sans"
+      preload={[
+        { subset: 'latin', weight: 400 },
+        { subset: 'latin', weight: 600 },
+      ]}
     />
+    <Font cssVariable="--font-fira-code" />
   </head>
   <body class="bg-surface text-ink antialiased selection:bg-primary/15 selection:text-primary">
     {!hideNav && <Navbar />}

@@ -1,0 +1,456 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-12-03T05:02:20.011358+00:00",
+ "title": "Design System: Normal a Binomial",
+ "extensions": {
+  "colorMeta": {
+   "surface": {
+    "role": "neutral",
+    "displayName": "Tinta Profunda",
+    "canonical": "oklch(19.5% 0.026 220)",
+    "hexApprox": "#06181D",
+    "tonalRamp": [
+     "oklch(15% 0.013 220)",
+     "oklch(26% 0.020 220)",
+     "oklch(37% 0.024 220)",
+     "oklch(48% 0.026 220)",
+     "oklch(59% 0.025 220)",
+     "oklch(70% 0.022 220)",
+     "oklch(82% 0.015 220)",
+     "oklch(95% 0.005 220)"
+    ]
+   },
+   "panel": {
+    "role": "neutral",
+    "displayName": "Panel Tinta",
+    "canonical": "oklch(23.5% 0.028 220)",
+    "hexApprox": "#0E2127",
+    "tonalRamp": [
+     "oklch(15% 0.014 220)",
+     "oklch(26% 0.022 220)",
+     "oklch(37% 0.026 220)",
+     "oklch(48% 0.028 220)",
+     "oklch(59% 0.027 220)",
+     "oklch(70% 0.024 220)",
+     "oklch(82% 0.017 220)",
+     "oklch(95% 0.005 220)"
+    ]
+   },
+   "panel-raised": {
+    "role": "neutral",
+    "displayName": "Panel Elevado",
+    "canonical": "oklch(27.5% 0.03 220)",
+    "hexApprox": "#162B32",
+    "tonalRamp": [
+     "oklch(15% 0.015 220)",
+     "oklch(26% 0.023 220)",
+     "oklch(37% 0.028 220)",
+     "oklch(48% 0.030 220)",
+     "oklch(59% 0.029 220)",
+     "oklch(70% 0.025 220)",
+     "oklch(82% 0.018 220)",
+     "oklch(95% 0.006 220)"
+    ]
+   },
+   "line": {
+    "role": "neutral",
+    "displayName": "Línea",
+    "canonical": "oklch(34% 0.028 220)",
+    "hexApprox": "#273C42",
+    "tonalRamp": [
+     "oklch(15% 0.014 220)",
+     "oklch(26% 0.022 220)",
+     "oklch(37% 0.026 220)",
+     "oklch(48% 0.028 220)",
+     "oklch(59% 0.027 220)",
+     "oklch(70% 0.024 220)",
+     "oklch(82% 0.017 220)",
+     "oklch(95% 0.005 220)"
+    ]
+   },
+   "line-strong": {
+    "role": "neutral",
+    "displayName": "Línea Firme",
+    "canonical": "oklch(58% 0.03 220)",
+    "hexApprox": "#677F87",
+    "tonalRamp": [
+     "oklch(15% 0.015 220)",
+     "oklch(26% 0.023 220)",
+     "oklch(37% 0.028 220)",
+     "oklch(48% 0.030 220)",
+     "oklch(59% 0.029 220)",
+     "oklch(70% 0.025 220)",
+     "oklch(82% 0.018 220)",
+     "oklch(95% 0.006 220)"
+    ]
+   },
+   "ink": {
+    "role": "neutral",
+    "displayName": "Marfil Tinta",
+    "canonical": "oklch(95.5% 0.018 88)",
+    "hexApprox": "#F5F0E3",
+    "tonalRamp": [
+     "oklch(15% 0.009 88)",
+     "oklch(26% 0.014 88)",
+     "oklch(37% 0.017 88)",
+     "oklch(48% 0.018 88)",
+     "oklch(59% 0.017 88)",
+     "oklch(70% 0.015 88)",
+     "oklch(82% 0.011 88)",
+     "oklch(95% 0.003 88)"
+    ]
+   },
+   "ink-muted": {
+    "role": "neutral",
+    "displayName": "Marfil Apagado",
+    "canonical": "oklch(80% 0.022 85)",
+    "hexApprox": "#C4BDAE",
+    "tonalRamp": [
+     "oklch(15% 0.011 85)",
+     "oklch(26% 0.017 85)",
+     "oklch(37% 0.021 85)",
+     "oklch(48% 0.022 85)",
+     "oklch(59% 0.021 85)",
+     "oklch(70% 0.018 85)",
+     "oklch(82% 0.013 85)",
+     "oklch(95% 0.004 85)"
+    ]
+   },
+   "ink-faint": {
+    "role": "neutral",
+    "displayName": "Gris Niebla",
+    "canonical": "oklch(72% 0.02 215)",
+    "hexApprox": "#97A8AC",
+    "tonalRamp": [
+     "oklch(15% 0.010 215)",
+     "oklch(26% 0.015 215)",
+     "oklch(37% 0.019 215)",
+     "oklch(48% 0.020 215)",
+     "oklch(59% 0.019 215)",
+     "oklch(70% 0.017 215)",
+     "oklch(82% 0.012 215)",
+     "oklch(95% 0.004 215)"
+    ]
+   },
+   "chart-binomial": {
+    "role": "secondary",
+    "displayName": "Marfil Binomial",
+    "canonical": "oklch(90% 0.035 85)",
+    "hexApprox": "#E9DDC4",
+    "tonalRamp": [
+     "oklch(15% 0.018 85)",
+     "oklch(26% 0.027 85)",
+     "oklch(37% 0.033 85)",
+     "oklch(48% 0.035 85)",
+     "oklch(59% 0.034 85)",
+     "oklch(70% 0.029 85)",
+     "oklch(82% 0.021 85)",
+     "oklch(95% 0.007 85)"
+    ]
+   },
+   "chart-excluded": {
+    "role": "secondary",
+    "displayName": "Gris Pizarra Excluido",
+    "canonical": "oklch(56% 0.025 222)",
+    "hexApprox": "#65787F",
+    "tonalRamp": [
+     "oklch(15% 0.013 222)",
+     "oklch(26% 0.019 222)",
+     "oklch(37% 0.023 222)",
+     "oklch(48% 0.025 222)",
+     "oklch(59% 0.024 222)",
+     "oklch(70% 0.021 222)",
+     "oklch(82% 0.015 222)",
+     "oklch(95% 0.005 222)"
+    ]
+   },
+   "chart-normal": {
+    "role": "primary",
+    "displayName": "Cian Normal",
+    "canonical": "oklch(80% 0.125 208)",
+    "hexApprox": "#3BD4E8",
+    "tonalRamp": [
+     "oklch(15% 0.064 208)",
+     "oklch(26% 0.096 208)",
+     "oklch(37% 0.117 208)",
+     "oklch(48% 0.125 208)",
+     "oklch(59% 0.121 208)",
+     "oklch(70% 0.105 208)",
+     "oklch(82% 0.074 208)",
+     "oklch(95% 0.024 208)"
+    ]
+   },
+   "signal-ok": {
+    "role": "tertiary",
+    "displayName": "Verde Condición",
+    "canonical": "oklch(64% 0.17 138)",
+    "hexApprox": "#52A32F",
+    "tonalRamp": [
+     "oklch(15% 0.087 138)",
+     "oklch(26% 0.131 138)",
+     "oklch(37% 0.159 138)",
+     "oklch(48% 0.170 138)",
+     "oklch(59% 0.164 138)",
+     "oklch(70% 0.143 138)",
+     "oklch(82% 0.100 138)",
+     "oklch(95% 0.032 138)"
+    ]
+   },
+   "signal-warn": {
+    "role": "tertiary",
+    "displayName": "Ámbar Justo",
+    "canonical": "oklch(88% 0.12 85)",
+    "hexApprox": "#FCD176",
+    "tonalRamp": [
+     "oklch(15% 0.061 85)",
+     "oklch(26% 0.092 85)",
+     "oklch(37% 0.112 85)",
+     "oklch(48% 0.120 85)",
+     "oklch(59% 0.116 85)",
+     "oklch(70% 0.101 85)",
+     "oklch(82% 0.071 85)",
+     "oklch(95% 0.023 85)"
+    ]
+   },
+   "signal-fail": {
+    "role": "tertiary",
+    "displayName": "Coral Incumplido",
+    "canonical": "oklch(72% 0.17 10)",
+    "hexApprox": "#FB718C",
+    "tonalRamp": [
+     "oklch(15% 0.087 10)",
+     "oklch(26% 0.131 10)",
+     "oklch(37% 0.159 10)",
+     "oklch(48% 0.170 10)",
+     "oklch(59% 0.164 10)",
+     "oklch(70% 0.143 10)",
+     "oklch(82% 0.100 10)",
+     "oklch(95% 0.032 10)"
+    ]
+   }
+  },
+  "typographyMeta": {
+   "title": {
+    "displayName": "Título",
+    "purpose": "h1 centrado de la pantalla."
+   },
+   "heading": {
+    "displayName": "Encabezado",
+    "purpose": "Expresiones P(X…) ≈ P(Y…) en la cabecera del marco."
+   },
+   "body": {
+    "displayName": "Cuerpo",
+    "purpose": "Texto corrido, mínimo 16 px."
+   },
+   "label": {
+    "displayName": "Etiqueta",
+    "purpose": "Nombres de slider, títulos de panel, escenarios, semáforo, error."
+   },
+   "note": {
+    "displayName": "Nota",
+    "purpose": "Definiciones y títulos de fila."
+   },
+   "micro": {
+    "displayName": "Micro",
+    "purpose": "Leyenda, rangos y etiquetas; suelo de 12 px."
+   },
+   "value": {
+    "displayName": "Valor",
+    "purpose": "n, p, k, % y Z en Fira Code; 1.75rem en ≥1600×900."
+   },
+   "data": {
+    "displayName": "Dato",
+    "purpose": "Valores secundarios en Fira Code."
+   }
+  },
+  "shadows": [],
+  "motion": [
+   {
+    "name": "ease-out-expo",
+    "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "purpose": "Llegadas y cambios de valor."
+   },
+   {
+    "name": "ease-standard",
+    "value": "cubic-bezier(0.2, 0, 0, 1)",
+    "purpose": "Estados: hover, toggle."
+   },
+   {
+    "name": "ease-exit",
+    "value": "cubic-bezier(0.4, 0, 1, 1)",
+    "purpose": "Salidas, más cortas que las entradas."
+   },
+   {
+    "name": "duration-instant",
+    "value": "100ms",
+    "purpose": "Respuesta a la pulsación."
+   },
+   {
+    "name": "duration-fast",
+    "value": "160ms",
+    "purpose": "Hover, foco, toggle."
+   },
+   {
+    "name": "duration-base",
+    "value": "240ms",
+    "purpose": "Cambio de dato, aparición de panel."
+   },
+   {
+    "name": "duration-slow",
+    "value": "400ms",
+    "purpose": "Transición de la gráfica."
+   },
+   {
+    "name": "signal-shake-warn",
+    "value": "x ±4px, 450ms, oscilación amortiguada",
+    "purpose": "Aviso ámbar sobre el contenedor de la gráfica."
+   },
+   {
+    "name": "signal-shake-fail",
+    "value": "x ±10px, 700ms, oscilación amortiguada",
+    "purpose": "Aviso rojo sobre el contenedor de la gráfica."
+   },
+   {
+    "name": "signal-vignette",
+    "value": "opacity 0→0.35/0.55 en 140ms, desvanecido 550/750ms",
+    "purpose": "Viñeta de pantalla en ámbar/rojo, un destello por cambio."
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "tablet",
+    "value": "768px"
+   },
+   {
+    "name": "cockpit-narrow",
+    "value": "1024px × 700px (alto)"
+   },
+   {
+    "name": "cockpit",
+    "value": "1280px × 700px (alto)"
+   },
+   {
+    "name": "projector",
+    "value": "1600px × 900px (alto)"
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Selector de escenarios",
+   "kind": "custom",
+   "refersTo": "scenario",
+   "description": "Bandeja segmentada de tres escenarios con aria-pressed; el seleccionado sube un escalón de tono.",
+   "html": "<div class=\"ds-tray\" role=\"group\" aria-label=\"Escenarios\"><button class=\"ds-scenario\" aria-pressed=\"false\"><span class=\"ds-scn-head\"><span>Caso que falla</span><span class=\"ds-tag\">np &lt; 5</span></span><span class=\"ds-detail\">n = 15 · p = 0.10 · P(X ≤ 2)</span></button><button class=\"ds-scenario\" aria-pressed=\"true\"><span class=\"ds-scn-head\"><span>Moneda justa (n = 20)</span><span class=\"ds-tag\">Válido</span></span><span class=\"ds-detail\">n = 20 · p = 0.50 · P(X ≤ 12)</span></button></div>",
+   "css": ".ds-tray{display:flex;gap:4px;padding:4px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:10px}.ds-scenario{flex:1 1 0;min-height:44px;display:flex;flex-direction:column;gap:2px;padding:7px 12px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--color-ink-muted);text-align:left;font:600 0.8125rem/1.3 var(--font-sans);cursor:pointer;transition:background-color 160ms cubic-bezier(0.2,0,0,1),border-color 160ms cubic-bezier(0.2,0,0,1),transform 100ms}.ds-scenario:hover{background:var(--color-panel);border-color:var(--color-line);color:var(--color-ink)}.ds-scenario:active{transform:scale(0.98)}.ds-scenario:focus-visible{outline:2px solid var(--color-focus);outline-offset:-3px}.ds-scenario[aria-pressed=\"true\"]{background:var(--color-panel-raised);border-color:var(--color-line-strong);color:var(--color-ink)}.ds-scn-head{display:flex;justify-content:space-between;gap:8px}.ds-tag{font:500 0.75rem/1.3 var(--font-mono);padding:0 6px;border:1px solid var(--color-line-strong);border-radius:2px;color:var(--color-ink-faint)}.ds-detail{font:400 0.75rem/1.35 var(--font-mono);color:var(--color-ink-faint)}"
+  },
+  {
+   "name": "Segmentos de evento",
+   "kind": "chip",
+   "refersTo": "segment",
+   "description": "Cinco botones de alternancia; el seleccionado es marfil sólido.",
+   "html": "<div class=\"ds-seg-tray\" role=\"group\" aria-label=\"Evento\"><button class=\"ds-seg\" aria-pressed=\"false\">P(X = k)</button><button class=\"ds-seg\" aria-pressed=\"true\">P(X ≤ k)</button><button class=\"ds-seg\" aria-pressed=\"false\">P(X ≥ k)</button></div>",
+   "css": ".ds-seg-tray{display:inline-flex;gap:2px;padding:4px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:10px}.ds-seg{min-height:44px;padding:0 7px;border:0;border-radius:6px;background:transparent;color:var(--color-ink-muted);font:500 0.875rem var(--font-mono);font-variant-ligatures:none;cursor:pointer;transition:background-color 160ms cubic-bezier(0.2,0,0,1),transform 100ms}.ds-seg:hover{background:var(--color-panel-raised);color:var(--color-ink)}.ds-seg:active{transform:scale(0.98)}.ds-seg:focus-visible{outline:2px solid var(--color-focus);outline-offset:-3px}.ds-seg[aria-pressed=\"true\"]{background:var(--color-ink);color:var(--color-surface);font-weight:600}"
+  },
+  {
+   "name": "Interruptor de corrección",
+   "kind": "button",
+   "refersTo": "segment",
+   "description": "role=switch de 44 px con texto visible y estado textual.",
+   "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\"><span class=\"ds-sw-text\">Corrección <b>±0.5</b></span><span class=\"ds-track\"><span class=\"ds-thumb\"></span></span></button><span class=\"ds-sw-state\">ACTIVA</span>",
+   "css": ".ds-switch{display:inline-flex;align-items:center;gap:12px;min-height:44px;padding:0 4px 0 8px;border:0;border-radius:6px;background:transparent;color:var(--color-ink-muted);font:600 0.8125rem var(--font-sans);cursor:pointer}.ds-switch b{font:600 0.9375rem var(--font-mono);color:var(--color-ink)}.ds-switch:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px}.ds-switch:active{transform:scale(0.98)}.ds-track{position:relative;width:44px;height:24px;border-radius:9999px;border:1px solid var(--color-line-strong);background:var(--color-surface)}.ds-thumb{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:9999px;background:var(--color-ink-muted);transition:transform 160ms cubic-bezier(0.16,1,0.3,1)}.ds-switch[aria-checked=\"true\"] .ds-track{background:var(--color-ink);border-color:var(--color-ink)}.ds-switch[aria-checked=\"true\"] .ds-thumb{transform:translateX(20px);background:var(--color-surface)}.ds-sw-state{margin-left:8px;font:600 0.75rem var(--font-mono);letter-spacing:0.04em;color:var(--color-ink)}"
+  },
+  {
+   "name": "Slider de parámetro",
+   "kind": "input",
+   "refersTo": "panel",
+   "description": "Input range de 44 px de alto con disco marfil de 20 px y valor en Fira Code.",
+   "html": "<div class=\"ds-slider\"><div class=\"ds-sl-head\"><label for=\"ds-n\">Ensayos <b>n</b></label><output>20</output></div><input id=\"ds-n\" type=\"range\" min=\"5\" max=\"100\" value=\"20\"><div class=\"ds-sl-range\"><span>5</span><span>100</span></div></div>",
+   "css": ".ds-slider{display:flex;flex-direction:column;width:260px}.ds-sl-head{display:flex;justify-content:space-between;align-items:baseline}.ds-sl-head label{font:600 0.8125rem var(--font-sans);color:var(--color-ink-muted)}.ds-sl-head b,.ds-sl-head output{font-family:var(--font-mono);color:var(--color-ink)}.ds-sl-head output{font-size:1.375rem;font-weight:600}.ds-slider input{-webkit-appearance:none;appearance:none;height:44px;background:transparent;cursor:pointer}.ds-slider input::-webkit-slider-runnable-track{height:6px;border-radius:9999px;background:var(--color-line-strong)}.ds-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px;margin-top:-19px;border-radius:9999px;background:radial-gradient(circle closest-side,var(--color-ink) 0 45%,var(--color-panel) 45% 57%,transparent 58%);transition:transform 160ms cubic-bezier(0.2,0,0,1)}.ds-slider input:hover::-webkit-slider-thumb{transform:scale(1.1)}.ds-slider input:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:6px}.ds-sl-range{display:flex;justify-content:space-between;margin-top:-14px;padding:0 12px;font:600 0.75rem var(--font-mono);color:var(--color-ink-faint)}"
+  },
+  {
+   "name": "Semáforo de condiciones",
+   "kind": "custom",
+   "refersTo": "signal-notice-warn",
+   "description": "Estado con ícono + mensaje + valores con píldora de umbral; en ámbar/rojo se convierte en aviso.",
+   "html": "<div class=\"ds-signal\" data-state=\"warn\"><div class=\"ds-sig-status\"><svg viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2.8l7.6 13.4H2.4z\"/><path d=\"M10 8v3.6M10 14.1v.1\"/></svg><span>Válida, pero justa: n·p&nbsp;=&nbsp;6.0 (recomendado&nbsp;≥&nbsp;10)</span></div><dl class=\"ds-sig-values\"><div><dt>n·p</dt><dd>6.00 <i>5–10</i></dd></div><div><dt>n·(1−p)</dt><dd>14.00 <i class=\"ok\">≥ 10</i></dd></div></dl></div>",
+   "css": ".ds-signal{--signal:var(--color-signal-ok);display:flex;flex-direction:column;gap:6px;max-width:18rem}.ds-signal[data-state=\"warn\"]{--signal:var(--color-signal-warn)}.ds-signal[data-state=\"fail\"]{--signal:var(--color-signal-fail)}.ds-sig-status{display:flex;align-items:flex-start;gap:8px;padding:5px 8px;border:1px solid transparent;border-radius:6px;color:var(--signal);font:600 0.8125rem/1.3 var(--font-sans)}.ds-signal[data-state=\"warn\"] .ds-sig-status,.ds-signal[data-state=\"fail\"] .ds-sig-status{border-color:color-mix(in oklab,var(--signal) 60%,transparent);background:color-mix(in oklab,var(--signal) 10%,var(--color-panel))}.ds-sig-status svg{width:18px;height:18px;flex-shrink:0;margin-top:1px}.ds-sig-values{display:flex;gap:4px 16px;margin:0}.ds-sig-values div{display:flex;gap:6px;align-items:baseline}.ds-sig-values dt{font:600 0.75rem var(--font-mono);color:var(--color-ink-faint)}.ds-sig-values dd{margin:0;font:600 0.9375rem var(--font-mono);color:var(--color-ink)}.ds-sig-values i{font:600 0.75rem var(--font-mono);font-style:normal;color:var(--signal)}.ds-sig-values i.ok{color:var(--color-signal-ok)}"
+  },
+  {
+   "name": "Panel de lectura",
+   "kind": "card",
+   "refersTo": "panel",
+   "description": "Panel lateral con filas separadas por línea; nunca cajas dentro de cajas.",
+   "html": "<section class=\"ds-panel\"><h2>Parámetros y puntaje Z</h2><dl><div><dt>μ = n·p</dt><dd>10</dd></div><div><dt>σ = √(n·p·q)</dt><dd>2.24</dd></div><div><dt>Equivalente normal</dt><dd class=\"n\">P(Y ≤ 12.5)</dd></div></dl><p class=\"ds-z\">Z = 1.12</p></section>",
+   "css": ".ds-panel{display:flex;flex-direction:column;gap:8px;width:240px;padding:16px;border:1px solid var(--color-line);border-radius:10px;background:color-mix(in oklab,var(--color-panel) 70%,transparent)}.ds-panel h2{margin:0;font:600 0.8125rem var(--font-sans);letter-spacing:0.025em;color:var(--color-ink-muted)}.ds-panel dl{margin:0}.ds-panel dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:8px 0;border-top:1px solid var(--color-line)}.ds-panel dt{font:400 0.875rem var(--font-mono);color:var(--color-ink-faint)}.ds-panel dd{margin:0 0 0 auto;font:600 0.9375rem var(--font-mono);color:var(--color-ink)}.ds-panel dd.n{color:var(--color-chart-normal)}.ds-z{margin:0;padding-top:12px;border-top:1px solid var(--color-line);font:600 1.375rem var(--font-mono);color:var(--color-ink)}"
+  }
+ ],
+ "narrative": {
+  "northStar": "El papel de probabilidad",
+  "overview": "La interfaz es una hoja de papel de probabilidad sobre la que se dibuja un experimento. El fondo es tinta azul con un leve tinte cian y una cuadrícula milimetrada tenue (8 px, cuadro mayor cada 40 px). Encima, en marfil y cian, va lo único que importa: las barras de la binomial, la curva normal y los números que comparan ambas. Todo lo demás es instrumento: controles conocidos, paneles sobrios y ninguna decoración que no explique un dato.\n\nEs una herramienta de operación, pensada para proyectarse en clase y para usarse en el celular. En escritorio es una cabina de una sola pantalla (100dvh, sin scroll) con la gráfica en el centro y el mayor espacio posible. En móvil es una columna que se lee de arriba abajo. La densidad es alta pero ordenada: cifras en Fira Code tabular, etiquetas cortas y separadores finos en lugar de cajas dentro de cajas.\n\nEl color tiene significado o no aparece. Marfil es la binomial y el texto, cian es la normal, y verde/ámbar/rojo existen solo para el semáforo de condiciones.",
+  "keyCharacteristics": [
+   "Fondo de papel milimetrado en tinta azul-cian; paneles un escalón más claros.",
+   "Gráfica protagonista y estable: ningún cambio de estado altera su tamaño.",
+   "Fira Sans para interfaz y títulos; Fira Code para datos, números y fórmulas.",
+   "Semáforo de tres niveles con ícono + texto + color, nunca solo color.",
+   "Movimiento solo para anunciar un cambio de estado; nada se mueve en reposo."
+  ],
+  "rules": [
+   {
+    "name": "The Reserved Signal Rule",
+    "body": "Verde, ámbar y rojo solo existen en el semáforo de condiciones y en sus extensiones de aviso (borde del marco, viñeta). Ningún botón, error de precisión ni etiqueta los usa.",
+    "section": "colors"
+   },
+   {
+    "name": "The Meaning-or-Absence Rule",
+    "body": "Si un color no corresponde a una serie de la gráfica o a un estado del semáforo, el elemento usa la escala de tinta y marfil.",
+    "section": "colors"
+   },
+   {
+    "name": "The Contrast Floor Rule",
+    "body": "Todo texto ≥ 4.5:1 sobre surface, panel y panel-raised; marcas de la gráfica y bordes de control ≥ 3:1. El área normal (1.8:1) es la única excepción, porque su borde es la curva (9.3:1).",
+    "section": "colors"
+   },
+   {
+    "name": "The Measured Mono Rule",
+    "body": "Fira Code solo para datos, números y fórmulas; nunca como disfraz \"técnico\" de un texto.",
+    "section": "typography"
+   },
+   {
+    "name": "The Dark Compensation Rule",
+    "body": "Sobre fondo oscuro, la letra pequeña gana un peso y algo de tracking: label y micro van a 600, el interlineado de cuerpo sube a 1.6.",
+    "section": "typography"
+   },
+   {
+    "name": "The Projector Step Rule",
+    "body": "En pantallas ≥1600×900 crecen los números de lectura (value 1.75rem, semáforo 16 px, ejes de la gráfica 14 px); la estructura no cambia.",
+    "section": "typography"
+   },
+   {
+    "name": "The Stable Instrument Rule",
+    "body": "Ningún cambio de estado (nivel del semáforo, escenario, corrección, n = 100) cambia el tamaño de la gráfica: las filas variables reservan su altura.",
+    "section": "layout"
+   },
+   {
+    "name": "The Flat-By-Default Rule",
+    "body": "Nada proyecta sombra. Si algo necesita separarse, sube un escalón de tono o gana un borde de línea.",
+    "section": "elevation"
+   }
+  ],
+  "dos": [
+   "**Do** usar los tokens por rol (`--color-surface`, `--color-ink`, `--color-chart-*`, `--color-signal-*`) también en Chart.js: los colores se leen de las variables CSS en tiempo de ejecución.",
+   "**Do** acompañar cada estado de ícono y texto; el color es la tercera señal, no la única.",
+   "**Do** mantener objetivos táctiles de 44 px y foco visible (anillo marfil de 2 px).",
+   "**Do** animar solo transform y opacity, y solo al cambiar un estado. Con `prefers-reduced-motion` no hay desplazamientos, solo un cambio de borde de unos 300 ms.",
+   "**Do** reservar altura para cualquier texto que cambie de longitud junto a la gráfica."
+  ],
+  "donts": [
+   "**Don't** usar dashboards SaaS genéricos, degradados índigo o morados, glassmorphism, neón gamer, tarjetas anidadas ni íconos redondos sobre cada título.",
+   "**Don't** usar negro puro ni blanco puro: la tinta y el marfil son el rango completo.",
+   "**Don't** usar verde, ámbar o rojo fuera del semáforo y sus avisos.",
+   "**Don't** introducir otra familia tipográfica que no sea Fira Sans o Fira Code.",
+   "**Don't** poner etiquetas sobre los títulos («eyebrows»), numerar secciones ni añadir sombras.",
+   "**Don't** dejar que un panel, un aviso o la tarjeta de Bartoš empuje, redimensione o tape la gráfica."
+  ]
+ }
+}

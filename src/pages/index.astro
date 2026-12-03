@@ -5,554 +5,269 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 <BaseLayout
   title="Simulador: Aproximación Normal a la Binomial"
   description="Simulador interactivo para comparar la distribución binomial exacta con su aproximación normal y corrección por continuidad."
+  hideNav={true}
+  theme="dark"
 >
-  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
-    <header data-sim-entrance class="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p class="font-mono text-xs font-semibold tracking-wider text-primary uppercase">
-          De Moivre – Laplace
-        </p>
-        <h1 class="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-          Simulador: Aproximación Normal a la Binomial
-        </h1>
-      </div>
-      <p class="font-mono text-xs font-medium text-slate-600">
-        X ~ Binomial(n, p) &nbsp;→&nbsp; Y ~ Normal(μ, σ²)
+  <!-- Viñeta de aviso: fija, sin eventos de puntero, por detrás de paneles y controles. -->
+  <div id="signal-vignette" class="signal-vignette" aria-hidden="true"></div>
+
+  <main class="cockpit">
+    <!-- Marco de la gráfica: capa decorativa que abraza cabecera, gráfica y pie del marco. -->
+    <div class="cockpit-frame" aria-hidden="true">
+      <span id="frame-glow" class="frame-glow"></span>
+    </div>
+
+    <h1 data-sim-entrance class="cockpit-title text-title text-ink">
+      Simulador: Aproximación Normal a la Binomial
+    </h1>
+
+    <!-- Escenarios: selector segmentado -->
+    <div data-sim-entrance class="cockpit-scenarios" role="group" aria-label="Escenarios">
+      <button type="button" data-preset="fail" aria-pressed="false" class="scenario">
+        <span class="scenario-head">
+          <span class="scenario-name">Caso que falla</span>
+          <span class="scenario-tag">np &lt; 5</span>
+        </span>
+        <span class="scenario-detail">n = 15 · p = 0.10 · P(X ≤ 2)</span>
+      </button>
+      <button type="button" data-preset="fair" aria-pressed="true" class="scenario">
+        <span class="scenario-head">
+          <span class="scenario-name">Moneda justa (n = 20)</span>
+          <span class="scenario-tag">Válido</span>
+        </span>
+        <span class="scenario-detail">n = 20 · p = 0.50 · P(X ≤ 12)</span>
+      </button>
+      <button type="button" data-preset="bartos" aria-pressed="false" class="scenario">
+        <span class="scenario-head">
+          <span class="scenario-name">Estudio real: Bartoš et al.</span>
+          <span class="scenario-tag">Sesgo 0.508</span>
+        </span>
+        <span class="scenario-detail">n = 100 · p = 0.508 · P(X ≥ 55)</span>
+      </button>
+    </div>
+
+    <!-- Cabecera del marco: expresiones + leyenda -->
+    <div class="cockpit-expr">
+      <p class="expr-line font-mono" aria-live="polite">
+        <span id="chart-discrete-expr" class="expr-discrete">P(X ≤ 12)</span>
+        <span class="expr-approx" aria-label="aproximadamente">≈</span>
+        <span id="chart-normal-expr" class="expr-normal">P(Y ≤ 12.5)</span>
       </p>
-    </header>
+      <ul class="legend" aria-label="Leyenda de la gráfica">
+        <li><span class="swatch swatch-binomial" aria-hidden="true"></span>Binomial incluida</li>
+        <li><span class="swatch swatch-excluded" aria-hidden="true"></span>Excluida</li>
+        <li><span class="swatch swatch-normal" aria-hidden="true"></span>Normal N(μ, σ²)</li>
+        <li><span class="swatch swatch-area" aria-hidden="true"></span>Área normal</li>
+      </ul>
+    </div>
 
+    <!-- Semáforo de condiciones (único lugar con verde/ámbar/rojo) -->
     <section
-      data-sim-entrance
-      aria-label="Escenarios rápidos"
-      class="mb-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+      id="conditions-card"
+      class="cockpit-signal signal"
+      data-state="ok"
+      aria-labelledby="signal-title"
     >
-      <button
-        type="button"
-        data-preset="fail"
-        aria-pressed="false"
-        class="group flex flex-col items-start rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition-all hover:border-primary/50 cursor-pointer"
-      >
-        <span class="flex w-full items-center justify-between gap-2">
-          <span class="text-sm font-bold text-ink">Caso que falla</span>
-          <span class="rounded-full bg-alert/12 px-2 py-0.5 font-mono text-[11px] font-bold text-alert">
-            np &lt; 5
-          </span>
+      <h2 id="signal-title" class="sr-only">Semáforo de condiciones</h2>
+      <div id="conditions-badge" class="signal-status" data-state="ok">
+        <span id="conditions-dot" class="signal-icon" data-state="ok" aria-hidden="true">
+          <svg class="icon-ok" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"></circle><path d="M6.5 10.2l2.3 2.3 4.7-4.9"></path></svg>
+          <svg class="icon-warn" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.8l7.6 13.4H2.4z"></path><path d="M10 8v3.6M10 14.1v.1"></path></svg>
+          <svg class="icon-fail" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"></circle><path d="M7 7l6 6M13 7l-6 6"></path></svg>
         </span>
-        <span class="mt-1 font-mono text-xs text-slate-600">
-          n = 15 · p = 0.10 · P(X ≤ 2)
-        </span>
-      </button>
-
-      <button
-        type="button"
-        data-preset="fair"
-        aria-pressed="true"
-        class="group flex flex-col items-start rounded-xl border border-primary bg-primary/8 px-4 py-3 text-left ring-2 ring-primary/20 transition-all hover:border-primary/50 cursor-pointer"
-      >
-        <span class="flex w-full items-center justify-between gap-2">
-          <span class="text-sm font-bold text-ink">Moneda justa (n = 20)</span>
-          <span class="rounded-full bg-valid/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800">
-            Válido
-          </span>
-        </span>
-        <span class="mt-1 font-mono text-xs text-slate-600">
-          n = 20 · p = 0.50 · P(X ≤ 12)
-        </span>
-      </button>
-
-      <button
-        type="button"
-        data-preset="bartos"
-        aria-pressed="false"
-        class="group flex flex-col items-start rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition-all hover:border-primary/50 cursor-pointer"
-      >
-        <span class="flex w-full items-center justify-between gap-2">
-          <span class="text-sm font-bold text-ink">Estudio real: Bartoš et al.</span>
-          <span class="rounded-full bg-primary/12 px-2 py-0.5 font-mono text-[11px] font-bold text-primary">
-            Sesgo 0.508
-          </span>
-        </span>
-        <span class="mt-1 font-mono text-xs text-slate-600">
-          n = 100 · p = 0.508 · P(X ≥ 55)
-        </span>
-      </button>
+        <span id="conditions-label" class="signal-label">Aproximación sólida</span>
+      </div>
+      <!-- Regiones de anuncio: se rellenan solo al cambiar de nivel. -->
+      <p id="signal-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+      <p id="signal-alert" class="sr-only" role="alert" aria-atomic="true"></p>
+      <dl class="signal-values">
+        <div>
+          <dt class="font-mono">n·p</dt>
+          <dd><span id="val-np" class="font-mono">10.00</span><span id="pill-np" class="signal-pill" data-state="ok">≥ 10</span></dd>
+        </div>
+        <div>
+          <dt class="font-mono">n·(1−p)</dt>
+          <dd><span id="val-nq" class="font-mono">10.00</span><span id="pill-nq" class="signal-pill" data-state="ok">≥ 10</span></dd>
+        </div>
+      </dl>
     </section>
 
-    <section
-      data-sim-entrance
-      aria-label="Controles de parámetros"
-      class="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
-    >
-      <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-        <div>
-          <div class="mb-2 flex items-center justify-between">
-            <label for="slider-n" class="text-sm font-bold text-ink">
-              Ensayos (<span class="font-mono text-primary">n</span>)
-            </label>
-            <output
-              id="badge-n"
-              for="slider-n"
-              class="rounded-lg bg-slate-900 px-2.5 py-0.5 font-mono text-sm font-bold text-white"
-            >
-              20
-            </output>
-          </div>
-          <input
-            id="slider-n"
-            type="range"
-            min="5"
-            max="100"
-            step="1"
-            value="20"
-            class="sim-slider w-full"
-          />
-          <div class="mt-1 flex justify-between font-mono text-[11px] text-slate-500">
-            <span>5</span>
-            <span>100</span>
-          </div>
-        </div>
-
-        <div>
-          <div class="mb-2 flex items-center justify-between">
-            <label for="slider-p" class="text-sm font-bold text-ink">
-              Probabilidad (<span class="font-mono text-primary">p</span>)
-            </label>
-            <output
-              id="badge-p"
-              for="slider-p"
-              class="rounded-lg bg-slate-900 px-2.5 py-0.5 font-mono text-sm font-bold text-white"
-            >
-              0.50
-            </output>
-          </div>
-          <input
-            id="slider-p"
-            type="range"
-            min="0.05"
-            max="0.95"
-            step="0.001"
-            value="0.5"
-            class="sim-slider w-full"
-          />
-          <div class="mt-1 flex justify-between font-mono text-[11px] text-slate-500">
-            <span>0.05</span>
-            <span>0.95</span>
-          </div>
-        </div>
-
-        <div>
-          <div class="mb-2 flex items-center justify-between">
-            <label for="slider-k" class="text-sm font-bold text-ink">
-              Valor de corte (<span class="font-mono text-primary">k</span>)
-            </label>
-            <output
-              id="badge-k"
-              for="slider-k"
-              class="rounded-lg bg-slate-900 px-2.5 py-0.5 font-mono text-sm font-bold text-white"
-            >
-              12
-            </output>
-          </div>
-          <input
-            id="slider-k"
-            type="range"
-            min="0"
-            max="20"
-            step="1"
-            value="12"
-            class="sim-slider w-full"
-          />
-          <div class="mt-1 flex justify-between font-mono text-[11px] text-slate-500">
-            <span>0</span>
-            <span id="label-k-max">20</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 lg:flex-row lg:items-center lg:justify-between">
-        <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-          <span class="text-xs font-bold tracking-wide text-slate-600 uppercase">
-            Evento:
-          </span>
-          <div
-            role="group"
-            aria-label="Tipo de probabilidad"
-            class="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1"
-          >
-            <button
-              type="button"
-              data-prob-type="eq"
-              aria-pressed="false"
-              class="rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/70 cursor-pointer sm:px-3 sm:text-sm"
-            >
-              P(X = k)
-            </button>
-            <button
-              type="button"
-              data-prob-type="lte"
-              aria-pressed="true"
-              class="rounded-lg bg-primary px-2.5 py-1.5 font-mono text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer sm:px-3 sm:text-sm"
-            >
-              P(X ≤ k)
-            </button>
-            <button
-              type="button"
-              data-prob-type="lt"
-              aria-pressed="false"
-              class="rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/70 cursor-pointer sm:px-3 sm:text-sm"
-            >
-              P(X &lt; k)
-            </button>
-            <button
-              type="button"
-              data-prob-type="gte"
-              aria-pressed="false"
-              class="rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/70 cursor-pointer sm:px-3 sm:text-sm"
-            >
-              P(X ≥ k)
-            </button>
-            <button
-              type="button"
-              data-prob-type="gt"
-              aria-pressed="false"
-              class="rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/70 cursor-pointer sm:px-3 sm:text-sm"
-            >
-              P(X &gt; k)
-            </button>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 sm:justify-end">
-          <div class="flex items-center gap-2">
-            <span class="text-sm font-bold text-ink">
-              Corrección por continuidad (<span class="font-mono text-primary">±0.5</span>)
-            </span>
-            <span
-              id="badge-cc-state"
-              class="rounded-md bg-primary/12 px-2 py-0.5 font-mono text-xs font-bold text-primary"
-            >
-              ACTIVA
-            </span>
-          </div>
-
-          <button
-            id="toggle-cc"
-            type="button"
-            role="switch"
-            aria-checked="true"
-            aria-label="Activar o desactivar corrección por continuidad de más o menos 0.5"
-            class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary cursor-pointer"
-          >
-            <span
-              id="toggle-cc-thumb"
-              class="inline-block h-5.5 w-5.5 translate-x-5 rounded-full bg-white shadow-sm transition-transform"
-            ></span>
-          </button>
+    <!-- Gráfica: el scroll horizontal vive solo aquí dentro -->
+    <section class="cockpit-plot chart-glow" aria-label="Gráfica combinada Binomial y Normal">
+      <div class="plot-scroller" tabindex="0" aria-label="Área de la gráfica, desplazable en horizontal cuando n es grande">
+        <div class="plot-sizer">
+          <canvas id="simulator-canvas"></canvas>
         </div>
       </div>
     </section>
 
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      <div class="flex flex-col gap-4 lg:col-span-8">
-        <section
-          data-sim-entrance
-          aria-label="Gráfica combinada Binomial y Normal"
-          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
-        >
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 font-mono text-sm font-bold text-ink sm:text-base">
-              <span id="chart-discrete-expr" class="rounded-lg bg-primary/10 px-2.5 py-1 text-primary">
-                P(X ≤ 12)
-              </span>
-              <span class="text-slate-400">≈</span>
-              <span id="chart-normal-expr" class="rounded-lg bg-amber-500/15 px-2.5 py-1 text-amber-800">
-                P(Y ≤ 12.5)
-              </span>
-            </div>
+    <!-- Estudio de Bartoš: aparece solo con el escenario "Estudio real".
+         En escritorio comparte la columna izquierda (abajo) y nunca toca la gráfica. -->
+    <aside
+      id="bartos-study-card"
+      class="cockpit-bartos side-panel hidden"
+      aria-label="Datos del estudio experimental de Bartoš et al."
+    >
+      <h2 class="bartos-title">
+        Estudio físico real&nbsp;— Bartoš et&nbsp;al.
+        <span class="bartos-who">Datos del estudio</span>
+        <span class="bartos-who">48 investigadores</span>
+      </h2>
+      <dl class="bartos-grid">
+        <div><dt>Muestra total (lanzamientos)</dt><dd class="font-mono">350,757</dd></div>
+        <div><dt>Mismo lado inicial</dt><dd class="font-mono">178,078</dd></div>
+        <div><dt class="font-mono">p</dt><dd class="font-mono">≈ 0.508</dd></div>
+        <div><dt class="font-mono">μ = n·p</dt><dd class="font-mono">≈ 178,185</dd></div>
+        <div><dt class="font-mono">σ = √(n·p·q)</dt><dd class="font-mono">≈ 296</dd></div>
+      </dl>
+      <p class="text-note text-ink-muted">
+        Calcular factoriales de <span class="font-mono text-ink">350,757!</span> a mano es inviable; la aproximación normal lo resuelve en segundos.
+      </p>
+    </aside>
 
-            <div class="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="h-3 w-3 rounded-xs bg-primary/80"></span>
-                Binomial incluida
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="h-3 w-3 rounded-xs bg-slate-300"></span>
-                Excluida
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="h-0.5 w-4 bg-amber-600"></span>
-                Normal N(μ, σ²)
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="h-3 w-3 rounded-xs bg-amber-500/40 ring-1 ring-amber-600/50"></span>
-                Área normal
-              </span>
-            </div>
-          </div>
-
-          <div class="relative h-80 w-full sm:h-104">
-            <canvas id="simulator-canvas"></canvas>
-          </div>
-        </section>
-
-        <aside
-          id="bartos-study-card"
-          aria-label="Datos del estudio experimental de Bartoš et al."
-          class="hidden rounded-2xl border-2 border-primary/35 bg-indigo-950 p-4 text-white shadow-sm sm:p-5"
-        >
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="rounded-md bg-indigo-500/30 px-2 py-0.5 font-mono text-xs font-bold text-indigo-200">
-                EVIDENCIA EMPÍRICA
-              </span>
-              <h2 class="text-sm font-bold tracking-tight sm:text-base">
-                Estudio físico real — Bartoš et al. (48 investigadores)
-              </h2>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div class="rounded-xl bg-white/10 px-3 py-2.5">
-              <p class="text-[11px] font-medium text-indigo-200">Muestra total</p>
-              <p class="mt-0.5 font-mono text-sm font-bold text-white sm:text-base">
-                350,757
-              </p>
-              <p class="text-[11px] text-indigo-200/80">lanzamientos</p>
-            </div>
-
-            <div class="rounded-xl bg-white/10 px-3 py-2.5">
-              <p class="text-[11px] font-medium text-indigo-200">Mismo lado inicial</p>
-              <p class="mt-0.5 font-mono text-sm font-bold text-emerald-300 sm:text-base">
-                178,078
-              </p>
-              <p class="font-mono text-[11px] text-indigo-200/90">p ≈ 0.508</p>
-            </div>
-
-            <div class="rounded-xl bg-white/10 px-3 py-2.5">
-              <p class="text-[11px] font-medium text-indigo-200">Media normal</p>
-              <p class="mt-0.5 font-mono text-sm font-bold text-white sm:text-base">
-                μ ≈ 178,185
-              </p>
-              <p class="font-mono text-[11px] text-indigo-200/80">n · p</p>
-            </div>
-
-            <div class="rounded-xl bg-white/10 px-3 py-2.5">
-              <p class="text-[11px] font-medium text-indigo-200">Desv. estándar</p>
-              <p class="mt-0.5 font-mono text-sm font-bold text-amber-300 sm:text-base">
-                σ ≈ 296
-              </p>
-              <p class="font-mono text-[11px] text-indigo-200/80">√(n·p·q)</p>
-            </div>
-          </div>
-
-          <p class="mt-3 text-xs font-medium text-indigo-100 sm:text-sm">
-            Calcular factoriales de <span class="font-mono font-bold text-white">350,757!</span> a mano es inviable; la aproximación normal lo resuelve en segundos.
-          </p>
-        </aside>
+    <!-- Sliders: barra inferior alineada con la gráfica -->
+    <section data-sim-entrance class="cockpit-sliders" aria-label="Parámetros n, p y k">
+      <div class="slider-field">
+        <div class="slider-head">
+          <label for="slider-n" class="text-label text-ink-muted">Ensayos <span class="font-mono text-ink">n</span></label>
+          <output id="badge-n" for="slider-n" class="slider-value font-mono">20</output>
+        </div>
+        <input id="slider-n" type="range" min="5" max="100" step="1" value="20" class="sim-slider w-full" />
+        <div class="slider-range font-mono"><span>5</span><span>100</span></div>
       </div>
+      <div class="slider-field">
+        <div class="slider-head">
+          <label for="slider-p" class="text-label text-ink-muted">Probabilidad <span class="font-mono text-ink">p</span></label>
+          <output id="badge-p" for="slider-p" class="slider-value font-mono">0.50</output>
+        </div>
+        <input id="slider-p" type="range" min="0.05" max="0.95" step="0.001" value="0.5" class="sim-slider w-full" />
+        <div class="slider-range font-mono"><span>0.05</span><span>0.95</span></div>
+      </div>
+      <div class="slider-field">
+        <div class="slider-head">
+          <label for="slider-k" class="text-label text-ink-muted">Valor de corte <span class="font-mono text-ink">k</span></label>
+          <output id="badge-k" for="slider-k" class="slider-value font-mono">12</output>
+        </div>
+        <input id="slider-k" type="range" min="0" max="20" step="1" value="12" class="sim-slider w-full" />
+        <div class="slider-range font-mono"><span>0</span><span id="label-k-max">20</span></div>
+      </div>
+    </section>
 
-      <div class="flex flex-col gap-4 lg:col-span-4">
-        <article
-          id="conditions-card"
-          data-sim-entrance
-          class="rounded-2xl border-2 border-valid/40 bg-white p-4 shadow-xs transition-colors sm:p-5"
-        >
-          <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-            1. Semáforo de condiciones
-          </h2>
-
-          <div class="mt-3 grid grid-cols-2 gap-2.5">
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div class="flex items-center justify-between gap-1">
-                <span class="font-mono text-xs font-semibold text-slate-600">n · p</span>
-                <span
-                  id="pill-np"
-                  class="inline-flex items-center rounded-full bg-valid/15 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800 ring-1 ring-inset ring-valid/35"
-                >
-                  ≥ 5
-                </span>
-              </div>
-              <p id="val-np" class="mt-1.5 font-mono text-xl font-extrabold text-ink">
-                10.00
-              </p>
-            </div>
-
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div class="flex items-center justify-between gap-1">
-                <span class="font-mono text-xs font-semibold text-slate-600">n · (1 − p)</span>
-                <span
-                  id="pill-nq"
-                  class="inline-flex items-center rounded-full bg-valid/15 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800 ring-1 ring-inset ring-valid/35"
-                >
-                  ≥ 5
-                </span>
-              </div>
-              <p id="val-nq" class="mt-1.5 font-mono text-xl font-extrabold text-ink">
-                10.00
-              </p>
-            </div>
-          </div>
-
-          <div
-            id="conditions-badge"
-            class="mt-2.5 inline-flex w-full items-center gap-2 rounded-xl bg-valid/12 px-3 py-2 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-valid/30"
-          >
-            <span id="conditions-dot" class="h-2.5 w-2.5 shrink-0 rounded-full bg-valid"></span>
-            <span id="conditions-label">Aproximación válida</span>
-          </div>
-        </article>
-
-        <article
-          id="params-z-card"
-          data-sim-entrance
-          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
-        >
-          <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-            2. Parámetros y puntaje Z
-          </h2>
-
-          <div class="mt-3 grid grid-cols-2 gap-2.5">
-            <div class="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-inset ring-slate-200">
-              <p class="font-mono text-xs font-semibold text-slate-500">μ = n · p</p>
-              <p id="val-mu" class="mt-1 font-mono text-xl font-extrabold text-ink">
-                10
-              </p>
-            </div>
-
-            <div class="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-inset ring-slate-200">
-              <p class="font-mono text-xs font-semibold text-slate-500">σ = √(n·p·q)</p>
-              <p id="val-sigma" class="mt-1 font-mono text-xl font-extrabold text-ink">
-                2.24
-              </p>
-            </div>
-          </div>
-
-          <div class="mt-2.5 flex items-center justify-between rounded-xl bg-amber-500/10 px-3.5 py-2.5 ring-1 ring-inset ring-amber-500/25">
-            <span class="text-xs font-semibold text-amber-950">Equivalente normal</span>
-            <span id="val-normal-equiv" class="font-mono text-sm font-extrabold text-amber-900">
-              P(Y ≤ 12.5)
-            </span>
-          </div>
-
-          <div
-            id="z-single-wrap"
-            class="mt-2.5 flex items-center justify-between rounded-xl bg-slate-900 px-3.5 py-2.5 text-white"
-          >
-            <span class="font-mono text-xs font-semibold text-slate-300">
-              Z = (x − μ) / σ
-            </span>
-            <span class="font-mono text-lg font-extrabold text-white">
-              Z = <span id="val-z-single">1.12</span>
-            </span>
-          </div>
-
-          <div
-            id="z-pair-wrap"
-            class="mt-2.5 hidden grid-cols-2 gap-2 rounded-xl bg-slate-900 p-2.5 text-white"
-          >
-            <div class="rounded-lg bg-white/10 px-2.5 py-1.5">
-              <span class="block font-mono text-[11px] text-slate-300">Límite inf. (Z₁)</span>
-              <span id="val-z1" class="font-mono text-base font-extrabold text-white">0.67</span>
-            </div>
-            <div class="rounded-lg bg-white/10 px-2.5 py-1.5">
-              <span class="block font-mono text-[11px] text-slate-300">Límite sup. (Z₂)</span>
-              <span id="val-z2" class="font-mono text-base font-extrabold text-white">1.12</span>
-            </div>
-          </div>
-        </article>
-
-        <article
-          id="precision-card"
-          data-sim-entrance
-          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
-        >
-          <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-            3. Comparador de precisión
-          </h2>
-
-          <div class="mt-3 flex flex-col gap-2.5">
-            <div class="rounded-xl border border-slate-200 bg-slate-900 px-3.5 py-2.5 text-white">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-300">Binomial exacta</span>
-                <span class="rounded-md bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-200 uppercase">
-                  Referencia
-                </span>
-              </div>
-              <div class="mt-1 flex items-baseline justify-between">
-                <span id="val-exact-pct" class="font-mono text-xl font-extrabold text-white">
-                  86.84%
-                </span>
-                <span id="val-exact-dec" class="font-mono text-xs text-slate-300">
-                  0.8684
-                </span>
-              </div>
-            </div>
-
-            <div
-              id="row-with-cc"
-              class="rounded-xl border-2 border-primary bg-primary/6 px-3.5 py-2.5 transition-colors"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-ink">Normal con corrección (±0.5)</span>
-                <span
-                  id="tag-active-cc"
-                  class="rounded-md bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
-                >
-                  EN USO
-                </span>
-              </div>
-              <div class="mt-1 flex items-baseline justify-between">
-                <span id="val-cc-pct" class="font-mono text-xl font-extrabold text-primary">
-                  86.82%
-                </span>
-                <div class="flex items-center gap-2">
-                  <span id="val-cc-dec" class="font-mono text-xs text-slate-500">
-                    0.8682
-                  </span>
-                  <span
-                    id="err-with-cc"
-                    class="rounded-md bg-valid/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800"
-                  >
-                    Error: 0.02%
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div
-              id="row-without-cc"
-              class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 opacity-80 transition-colors"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-ink">Normal sin corrección</span>
-                <span
-                  id="tag-active-nocc"
-                  class="hidden rounded-md bg-alert px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
-                >
-                  EN USO
-                </span>
-              </div>
-              <div class="mt-1 flex items-baseline justify-between">
-                <span id="val-nocc-pct" class="font-mono text-xl font-extrabold text-ink">
-                  81.45%
-                </span>
-                <div class="flex items-center gap-2">
-                  <span id="val-nocc-dec" class="font-mono text-xs text-slate-500">
-                    0.8145
-                  </span>
-                  <span
-                    id="err-without-cc"
-                    class="rounded-md bg-alert/15 px-2 py-0.5 font-mono text-xs font-bold text-rose-800"
-                  >
-                    Error: 5.40%
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
+    <!-- Pie del marco, izquierda: tipo de evento -->
+    <div class="cockpit-event">
+      <span id="event-label" class="text-label text-ink-faint">Evento <span class="event-hint font-mono" aria-hidden="true">P(X ⋯ k)</span></span>
+      <div role="group" aria-labelledby="event-label" class="segmented">
+        <button type="button" data-prob-type="eq" aria-pressed="false" aria-label="P(X = k)" class="segment font-mono"><span class="seg-full">P(X = k)</span><span class="seg-short" aria-hidden="true">= k</span></button>
+        <button type="button" data-prob-type="lte" aria-pressed="true" aria-label="P(X ≤ k)" class="segment font-mono"><span class="seg-full">P(X ≤ k)</span><span class="seg-short" aria-hidden="true">≤ k</span></button>
+        <button type="button" data-prob-type="lt" aria-pressed="false" aria-label="P(X < k)" class="segment font-mono"><span class="seg-full">P(X &lt; k)</span><span class="seg-short" aria-hidden="true">&lt; k</span></button>
+        <button type="button" data-prob-type="gte" aria-pressed="false" aria-label="P(X ≥ k)" class="segment font-mono"><span class="seg-full">P(X ≥ k)</span><span class="seg-short" aria-hidden="true">≥ k</span></button>
+        <button type="button" data-prob-type="gt" aria-pressed="false" aria-label="P(X > k)" class="segment font-mono"><span class="seg-full">P(X &gt; k)</span><span class="seg-short" aria-hidden="true">&gt; k</span></button>
       </div>
     </div>
+
+    <!-- Pie del marco, derecha: corrección por continuidad -->
+    <div class="cockpit-cc">
+      <button
+        id="toggle-cc"
+        type="button"
+        role="switch"
+        aria-checked="true"
+        aria-label="Corrección ±0.5 (por continuidad)"
+        class="cc-switch"
+      >
+        <span class="cc-text">
+          <span class="text-label text-ink-muted">Corrección</span>
+          <span class="font-mono text-ink">±0.5</span>
+        </span>
+        <span class="cc-track" aria-hidden="true">
+          <span id="toggle-cc-thumb" class="cc-thumb"></span>
+        </span>
+      </button>
+      <span id="badge-cc-state" class="cc-state font-mono" data-state="on">ACTIVA</span>
+    </div>
+
+    <!-- Panel lateral izquierdo: parámetros y Z -->
+    <section
+      id="params-z-card"
+      data-sim-entrance
+      class="cockpit-params side-panel"
+      aria-labelledby="params-title"
+    >
+      <h2 id="params-title" class="side-title">Parámetros y puntaje Z</h2>
+      <dl class="readout">
+        <div class="readout-row">
+          <dt class="font-mono">μ = n·p</dt>
+          <dd id="val-mu" class="readout-value font-mono">10</dd>
+        </div>
+        <div class="readout-row">
+          <dt class="font-mono">σ = √(n·p·q)</dt>
+          <dd id="val-sigma" class="readout-value font-mono">2.24</dd>
+        </div>
+        <div class="readout-row">
+          <dt>Equivalente normal</dt>
+          <dd id="val-normal-equiv" class="readout-value readout-normal font-mono">P(Y ≤ 12.5)</dd>
+        </div>
+      </dl>
+      <div id="z-single-wrap" class="z-block flex">
+        <span class="z-formula font-mono">Z = (x − μ) / σ</span>
+        <span class="z-value font-mono">Z = <span id="val-z-single">1.12</span></span>
+      </div>
+      <div id="z-pair-wrap" class="z-block z-pair hidden grid-cols-2">
+        <div>
+          <span class="z-formula">Límite inf. (Z₁)</span>
+          <span id="val-z1" class="z-value font-mono">0.67</span>
+        </div>
+        <div>
+          <span class="z-formula">Límite sup. (Z₂)</span>
+          <span id="val-z2" class="z-value font-mono">1.12</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel lateral derecho: comparador de precisión -->
+    <section
+      id="precision-card"
+      data-sim-entrance
+      class="cockpit-precision side-panel"
+      aria-labelledby="precision-title"
+    >
+      <h2 id="precision-title" class="side-title">Comparador de precisión</h2>
+
+      <div class="compare-row" data-role="reference">
+        <div class="compare-head">
+          <span>Binomial exacta</span>
+          <span class="compare-tag">Referencia</span>
+        </div>
+        <div class="compare-values">
+          <span id="val-exact-pct" class="compare-pct font-mono">86.84%</span>
+          <span id="val-exact-dec" class="compare-dec font-mono">0.8684</span>
+        </div>
+      </div>
+
+      <div id="row-with-cc" class="compare-row" data-active="true">
+        <div class="compare-head">
+          <span>Normal con corrección (±0.5)</span>
+          <span id="tag-active-cc" class="compare-tag compare-tag-active">En uso</span>
+        </div>
+        <div class="compare-values">
+          <span id="val-cc-pct" class="compare-pct font-mono">86.82%</span>
+          <span id="val-cc-dec" class="compare-dec font-mono">0.8682</span>
+        </div>
+        <span id="err-with-cc" class="compare-err font-mono" data-level="low">Error: 0.02%</span>
+      </div>
+
+      <div id="row-without-cc" class="compare-row" data-active="false">
+        <div class="compare-head">
+          <span>Normal sin corrección</span>
+          <span id="tag-active-nocc" class="compare-tag compare-tag-active hidden">En uso</span>
+        </div>
+        <div class="compare-values">
+          <span id="val-nocc-pct" class="compare-pct font-mono">81.45%</span>
+          <span id="val-nocc-dec" class="compare-dec font-mono">0.8145</span>
+        </div>
+        <span id="err-without-cc" class="compare-err font-mono" data-level="high">Error: 5.40%</span>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -560,3 +275,664 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     initSimulatorApp();
   </script>
 </BaseLayout>
+
+<style is:global>
+  /* En la capa components: las utilidades de Tailwind (hidden, flex, grid…) siguen ganando. */
+  @layer components {
+  /* ===================== Cabina: rejilla ===================== *
+   * Un único DOM. El orden del DOM es el orden de móvil; escritorio y tablet
+   * recolocan con áreas de rejilla. El marco (.cockpit-frame) es una capa
+   * decorativa que abarca cabecera, gráfica y pie del marco. */
+  .cockpit {
+    --frame-pad: 1rem;
+    display: grid;
+    gap: var(--spacing-stack);
+    padding: var(--spacing-stack) var(--spacing-gutter) var(--spacing-section);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "scen"
+      "expr"
+      "plot"
+      "bartos"
+      "sem"
+      "sliders"
+      "evt"
+      "cc"
+      "params"
+      "comp";
+  }
+
+  .cockpit-title { grid-area: title; text-align: center; margin: 0; }
+  .cockpit-scenarios { grid-area: scen; }
+  .cockpit-expr { grid-area: expr; }
+  .cockpit-signal { grid-area: sem; }
+  .cockpit-plot { grid-area: plot; }
+  .cockpit-bartos { grid-area: bartos; }
+  .cockpit-sliders { grid-area: sliders; }
+  .cockpit-event { grid-area: evt; }
+  .cockpit-cc { grid-area: cc; }
+  .cockpit-params { grid-area: params; }
+  .cockpit-precision { grid-area: comp; }
+
+  .cockpit > * { min-width: 0; min-height: 0; }
+
+  .cockpit-frame {
+    grid-row: 3 / 5;
+    grid-column: 1 / -1;
+    position: relative;
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    z-index: 0;
+  }
+  /* Rojo persistente y sin animación mientras la condición siga incumplida. */
+  .cockpit:has(#conditions-card[data-state="fail"]) .cockpit-frame {
+    border-color: color-mix(in oklab, var(--color-signal-fail) 70%, var(--color-line));
+  }
+
+  /* Capa de borde para los pulsos: solo se anima su opacidad. */
+  .frame-glow {
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 2px solid var(--glow, var(--color-signal-ok));
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--glow, var(--color-signal-ok)) 22%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .frame-glow[data-level="warn"] { --glow: var(--color-signal-warn); }
+  .frame-glow[data-level="fail"] { --glow: var(--color-signal-fail); }
+
+  /* Viñeta: bordes de la pantalla, centro transparente. Solo se anima su opacidad. */
+  .signal-vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    --vignette: var(--color-signal-warn);
+    background: radial-gradient(
+      ellipse 75% 70% at 50% 50%,
+      transparent 55%,
+      color-mix(in oklab, var(--vignette) 55%, transparent) 85%,
+      var(--vignette) 100%
+    );
+  }
+  .signal-vignette[data-level="fail"] { --vignette: var(--color-signal-fail); }
+  .signal-vignette[data-level="ok"] { --vignette: var(--color-signal-ok); }
+  .cockpit > :not(.cockpit-frame) { position: relative; z-index: 1; }
+
+  /* Móvil: el marco solo abraza expresiones + gráfica. */
+  .cockpit-expr { padding: var(--frame-pad) var(--frame-pad) 0; }
+  .cockpit-plot {
+    margin: 0 calc(var(--frame-pad) * 0.5) calc(var(--frame-pad) * 0.5);
+    min-height: 55dvh;
+  }
+
+  .cockpit-signal,
+  .cockpit-event,
+  .cockpit-cc {
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    /* Un único relleno para todas las cajas en móvil. */
+    padding: var(--spacing-gutter);
+  }
+
+  /* ---------- Tablet / laptop pequeña: dos columnas, scroll de página ---------- */
+  @media (min-width: 768px) {
+    .cockpit {
+      --frame-pad: 1.125rem;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "title   title"
+        "scen    scen"
+        "expr    sem"
+        "plot    plot"
+        "evt     cc"
+        "sliders sliders"
+        "params  comp"
+        "bartos  bartos";
+      column-gap: var(--spacing-gutter);
+      padding-inline: var(--spacing-section);
+    }
+    .cockpit-frame { grid-row: 3 / 6; grid-column: 1 / -1; }
+    .cockpit-expr { padding: var(--frame-pad) 0 0 var(--frame-pad); }
+    .cockpit-signal,
+    .cockpit-event,
+    .cockpit-cc {
+      background: none;
+      border: 0;
+      border-radius: 0;
+    }
+    .cockpit-signal { padding: var(--frame-pad) var(--frame-pad) 0 0; align-self: start; }
+    .cockpit-event { padding: 0 0 var(--frame-pad) var(--frame-pad); }
+    .cockpit-cc { padding: 0 var(--frame-pad) var(--frame-pad) 0; align-self: end; }
+    .cockpit-plot { margin: 0 calc(var(--frame-pad) * 0.5); min-height: 0; height: clamp(22rem, 58dvh, 34rem); }
+    .cockpit-params, .cockpit-precision { align-self: start; }
+  }
+
+  /* ---------- Escritorio: cabina de una sola pantalla ---------- */
+  @media (min-width: 1024px) and (min-height: 700px) {
+    .cockpit {
+      height: 100dvh;
+      overflow: hidden;
+      /* Laterales estrechos: la gráfica se queda con el resto. */
+      /* Columna del semáforo y la corrección con ancho fijo: no cambia con el texto del estado. */
+      grid-template-columns:
+        minmax(13.5rem, min(16vw, 20rem)) minmax(0, 1fr) 18rem minmax(13.5rem, min(16vw, 20rem));
+      /* La cabecera del marco reserva altura para el texto largo del semáforo
+         ("Condición incumplida…"), así la gráfica no cambia de tamaño entre estados. */
+      grid-template-rows: auto auto minmax(6rem, auto) minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "title  title   title   title"
+        "params scen    scen    comp"
+        "params expr    sem     comp"
+        "params plot    plot    comp"
+        "params evt     cc      comp"
+        "params sliders sliders comp";
+      padding: var(--spacing-stack) var(--spacing-gutter);
+      row-gap: var(--spacing-stack);
+    }
+    .cockpit-frame { grid-row: 3 / 6; grid-column: 2 / 4; }
+    .cockpit-plot { height: auto; }
+    /* Bartoš comparte el área izquierda, anclado abajo: no toca la gráfica. */
+    .cockpit-bartos { grid-area: params; align-self: end; }
+    .cockpit-params { align-self: start; }
+    .cockpit-precision { align-self: start; }
+  }
+
+  /* Cabina estrecha (1024–1279): una sola columna lateral a la derecha.
+     Parámetros arriba y comparador abajo; Bartoš sustituye temporalmente al comparador. */
+  @media (min-width: 1024px) and (max-width: 1279px) and (min-height: 700px) {
+    .cockpit {
+      grid-template-columns: minmax(0, 1fr) 18rem minmax(13.5rem, 15rem);
+      grid-template-areas:
+        "title   title   title"
+        "scen    scen    side"
+        "expr    sem     side"
+        "plot    plot    side"
+        "evt     cc      side"
+        "sliders sliders side";
+    }
+    .cockpit-frame { grid-row: 3 / 6; grid-column: 1 / 3; }
+    .cockpit-params { grid-area: side; align-self: start; }
+    .cockpit-precision { grid-area: side; align-self: end; }
+    .cockpit-bartos { grid-area: side; align-self: end; }
+    .cockpit:has(#bartos-study-card:not(.hidden)) .cockpit-precision { visibility: hidden; }
+  }
+
+  /* Pantalla grande / proyector: los números de lectura crecen; la estructura no cambia. */
+  @media (min-width: 1600px) and (min-height: 900px) {
+    .cockpit { --text-value: 1.75rem; }
+    .signal-status { font-size: var(--text-body); }
+    .signal-values dd > .font-mono,
+    .readout-value { font-size: var(--text-heading); }
+    .compare-err { font-size: var(--text-note); }
+  }
+
+  @media (min-width: 1600px) and (min-height: 900px) {
+    .cockpit {
+      --frame-pad: 1.25rem;
+      padding: var(--spacing-panel) var(--spacing-section);
+      row-gap: var(--spacing-gutter);
+      column-gap: var(--spacing-panel);
+    }
+  }
+
+  /* ===================== Escenarios ===================== */
+  .cockpit-scenarios {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .cockpit-scenarios::-webkit-scrollbar { display: none; }
+
+  .scenario {
+    flex: 1 0 auto;
+    min-width: 13.5rem;
+    min-height: var(--spacing-target);
+    scroll-snap-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.4375rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    text-align: left;
+    color: var(--color-ink-muted);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-instant) var(--ease-standard);
+  }
+  .scenario:hover { background-color: var(--color-panel); border-color: var(--color-line); color: var(--color-ink); }
+  .scenario:active,
+  .segment:active,
+  .cc-switch:active { transform: scale(0.98); }
+  /* Foco hacia dentro: el anillo no invade el control vecino. */
+  .scenario:focus-visible,
+  .segment:focus-visible { outline-offset: -3px; }
+  .scenario[aria-pressed="true"] {
+    background-color: var(--color-panel-raised);
+    border-color: var(--color-line-strong);
+    color: var(--color-ink);
+  }
+  .scenario-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.125rem 0.5rem; }
+  .scenario-name { font-size: var(--text-label); font-weight: 600; line-height: 1.3; }
+  .scenario-tag {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    font-weight: 500;
+    line-height: 1.3;
+    padding: 0 0.375rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-mark);
+    color: var(--color-ink-faint);
+    white-space: nowrap;
+  }
+  .scenario-detail {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    line-height: 1.35;
+    color: var(--color-ink-faint);
+  }
+  @media (min-width: 768px) {
+    .scenario { min-width: 0; flex: 1 1 0; }
+  }
+  /* En la cabina estrecha el detalle (n, p, evento) ya se lee en los sliders, y el rótulo
+     "Evento" no cabe junto a los cinco segmentos: queda para lectores de pantalla. */
+  @media (min-width: 1024px) and (max-width: 1439px) and (min-height: 700px) {
+    .scenario-detail { display: none; }
+    #event-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* ===================== Cabecera del marco ===================== */
+  .cockpit-expr { display: flex; flex-direction: column; gap: 0.375rem; }
+  .expr-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: var(--text-heading);
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 0;
+  }
+  .expr-discrete { color: var(--color-chart-binomial); }
+  .expr-approx { color: var(--color-ink-faint); font-weight: 400; }
+  .expr-normal { color: var(--color-chart-normal); }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    font-size: var(--text-micro);
+    font-weight: var(--text-micro--font-weight);
+    letter-spacing: var(--text-micro--letter-spacing);
+    color: var(--color-ink-faint);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .legend li { display: inline-flex; align-items: center; gap: 0.375rem; }
+  .swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: var(--radius-mark); }
+  .swatch-binomial { background-color: var(--color-chart-binomial); }
+  .swatch-excluded { background-color: var(--color-chart-excluded); }
+  .swatch-normal { height: 2px; width: 1rem; background-color: var(--color-chart-normal); }
+  .swatch-area {
+    background-color: var(--color-chart-normal-area);
+    box-shadow: inset 0 0 0 1px var(--color-chart-normal);
+  }
+
+  /* ===================== Semáforo ===================== */
+  .signal {
+    --signal: var(--color-signal-ok);
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+  .signal[data-state="warn"] { --signal: var(--color-signal-warn); }
+  .signal[data-state="fail"] { --signal: var(--color-signal-fail); }
+
+  .signal-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    color: var(--signal);
+    font-size: var(--text-label);
+    font-weight: 600;
+    line-height: 1.3;
+    transform-origin: 0% 50%;
+  }
+  /* Mismo relleno y borde en los tres estados: al cambiar de nivel solo cambian colores,
+     nunca la caja (la gráfica no se mueve). En ámbar y rojo se convierte en aviso teñido. */
+  .signal-status {
+    padding: 0.3125rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+  }
+  .signal[data-state="warn"] .signal-status,
+  .signal[data-state="fail"] .signal-status {
+    border-color: color-mix(in oklab, var(--signal) 60%, transparent);
+    background-color: color-mix(in oklab, var(--signal) 10%, var(--color-panel));
+  }
+  /* Tablet y escritorio: el semáforo reserva altura para un aviso de dos líneas,
+     así la fila de cabecera (y la gráfica debajo) no cambia de alto entre estados. */
+  @media (min-width: 768px) {
+    .cockpit-signal { min-height: 6rem; }
+  }
+  .signal-label { text-wrap: balance; }
+  .signal-icon { display: inline-flex; width: 1.125rem; height: 1.125rem; margin-top: 0.0625rem; flex-shrink: 0; }
+  .signal-icon svg { width: 100%; height: 100%; display: none; }
+  .signal[data-state="ok"] .icon-ok,
+  .signal[data-state="warn"] .icon-warn,
+  .signal[data-state="fail"] .icon-fail { display: block; }
+
+  .signal-values {
+    display: flex;
+    gap: 0.25rem 1rem;
+    flex-wrap: wrap;
+    margin: 0;
+    padding-left: 1.75rem;
+  }
+  .signal-values > div { display: flex; align-items: baseline; gap: 0.375rem; }
+  .signal-values dt { font-size: var(--text-micro); color: var(--color-ink-faint); }
+  .signal-values dd { margin: 0; display: inline-flex; align-items: baseline; gap: 0.375rem; }
+  .signal-values dd > .font-mono { font-size: var(--text-data); font-weight: 600; color: var(--color-ink); }
+  .signal-pill {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    color: var(--color-signal-ok);
+  }
+  .signal-pill[data-state="warn"] { color: var(--color-signal-warn); }
+  .signal-pill[data-state="fail"] { color: var(--color-signal-fail); }
+  @media (min-width: 768px) {
+    .signal { align-items: flex-end; text-align: right; min-width: 15rem; max-width: 18rem; }
+    .signal-status { transform-origin: 100% 50%; text-align: left; }
+    /* En verde el borde es invisible: se compensa el relleno para alinear con los valores. */
+    .signal[data-state="ok"] .signal-status { margin-inline-end: -0.5rem; }
+    .signal-values { padding-left: 0; justify-content: flex-end; }
+  }
+
+  /* ===================== Gráfica ===================== */
+  .cockpit-plot { position: relative; }
+  .plot-scroller {
+    position: absolute;
+    inset: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-radius: var(--radius-control);
+    scrollbar-color: var(--color-line-strong) transparent;
+    scrollbar-width: thin;
+  }
+  .plot-sizer { position: relative; height: 100%; min-width: 100%; }
+  .plot-axis-overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
+  .cockpit-plot[data-scrolled="true"] .plot-axis-overlay { opacity: 1; }
+
+  /* ===================== Pie del marco ===================== */
+  .cockpit-event { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .segmented {
+    display: inline-grid;
+    grid-template-columns: repeat(5, minmax(0, auto));
+    gap: 0.125rem;
+    padding: 0.25rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-surface);
+    max-width: 100%;
+  }
+  .segment {
+    min-height: var(--spacing-target);
+    padding: 0 0.4375rem;
+    border-radius: var(--radius-control);
+    font-size: var(--text-note);
+    font-weight: 500;
+    color: var(--color-ink-muted);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-instant) var(--ease-standard);
+  }
+  .seg-short { display: none; }
+  .event-hint { display: none; }
+  .segment:hover { background-color: var(--color-panel-raised); color: var(--color-ink); }
+  .segment[aria-pressed="true"] {
+    background-color: var(--color-ink);
+    color: var(--color-surface);
+    font-weight: 600;
+  }
+  @media (max-width: 767px) {
+    .cockpit-event { flex-direction: column; align-items: stretch; }
+    .segmented { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    /* En móvil solo el operador: "P(X … k)" ya está en el rótulo del grupo. */
+    .segment { padding: 0; font-size: var(--text-data); }
+    .seg-full { display: none; }
+    .seg-short { display: inline; }
+    .event-hint { display: inline; }
+  }
+
+  .cockpit-cc { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  @media (min-width: 768px) { .cockpit-cc { justify-content: flex-end; } }
+  .cc-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--spacing-target);
+    padding: 0 0.25rem 0 0.5rem;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    transition: transform var(--duration-instant) var(--ease-standard);
+  }
+  .cc-switch:hover .cc-track { border-color: var(--color-ink-muted); }
+  .cc-text { display: inline-flex; align-items: baseline; gap: 0.375rem; }
+  .cc-text .font-mono { font-size: var(--text-data); font-weight: 600; }
+  .cc-track {
+    position: relative;
+    display: inline-block;
+    width: 2.75rem;
+    height: 1.5rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line-strong);
+    background-color: var(--color-surface);
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  .cc-thumb {
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.1875rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-ink-muted);
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
+  .cc-switch[aria-checked="true"] .cc-track { background-color: var(--color-ink); border-color: var(--color-ink); }
+  .cc-switch[aria-checked="true"] .cc-thumb { transform: translateX(1.25rem); background-color: var(--color-surface); }
+  .cc-state {
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    min-width: 4.25rem;
+    color: var(--color-ink);
+  }
+  .cc-state[data-state="off"] { color: var(--color-ink-faint); }
+
+  /* ===================== Sliders ===================== */
+  .cockpit-sliders {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem var(--spacing-panel);
+    padding: 0.5rem var(--frame-pad);
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+  }
+  @media (min-width: 768px) {
+    .cockpit-sliders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .slider-field { display: flex; flex-direction: column; }
+  .slider-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+  .slider-value {
+    font-size: var(--text-value);
+    font-weight: 600;
+    line-height: var(--text-value--line-height);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .slider-range {
+    display: flex;
+    justify-content: space-between;
+    /* Se apoya en la mitad inferior transparente del input (44px de alto). */
+    margin-top: -0.875rem;
+    /* El disco del thumb recorre 12px menos en cada extremo: los rótulos lo siguen. */
+    padding-inline: 0.75rem;
+    pointer-events: none;
+    font-size: var(--text-micro);
+    color: var(--color-ink-faint);
+  }
+
+  /* ===================== Paneles laterales ===================== */
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: var(--spacing-gutter);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background-color: color-mix(in oklab, var(--color-panel) 70%, transparent);
+  }
+  .side-title {
+    margin: 0;
+    font-size: var(--text-label);
+    font-weight: var(--text-label--font-weight);
+    letter-spacing: var(--text-label--letter-spacing);
+    line-height: var(--text-label--line-height);
+    color: var(--color-ink-muted);
+  }
+
+  .readout { margin: 0; display: flex; flex-direction: column; }
+  .readout-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.125rem 0.75rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .readout-row dt { font-size: var(--text-note); color: var(--color-ink-faint); }
+  /* Valores largos (P(14.5 ≤ Y ≤ 15.5)) bajan a su propia línea, alineados a la derecha. */
+  .readout-row dd { margin: 0 0 0 auto; white-space: nowrap; }
+  .readout-value { font-size: var(--text-data); font-weight: 600; color: var(--color-ink); }
+  .readout-normal { color: var(--color-chart-normal); }
+
+  .z-block {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-line);
+  }
+  .z-pair { gap: 0.75rem; }
+  .z-pair > div { display: flex; flex-direction: column; gap: 0.125rem; }
+  .z-formula { font-size: var(--text-note); color: var(--color-ink-faint); }
+  .z-value { font-size: var(--text-value); font-weight: 600; line-height: var(--text-value--line-height); color: var(--color-ink); }
+
+  .compare-row {
+    display: grid;
+    gap: 0.125rem;
+    padding: 0.625rem 0;
+    border-top: 1px solid var(--color-line);
+  }
+  /* Fila inactiva: se atenúa con color, no con opacidad (mantiene ≥ 4.5:1). */
+  .compare-row[data-active="false"] .compare-pct { color: var(--color-ink-muted); font-weight: 500; }
+  .compare-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: var(--text-note);
+    color: var(--color-ink-muted);
+  }
+  /* La fila activa cambia de color, no de peso: el título no se re-parte y la fila no salta. */
+  .compare-row[data-active="true"] .compare-head { color: var(--color-ink); }
+  .compare-tag {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    padding: 0 0.375rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-mark);
+    color: var(--color-ink-faint);
+    white-space: nowrap;
+  }
+  .compare-tag-active { border-color: var(--color-ink); color: var(--color-ink); }
+  .compare-values { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+  .compare-pct { font-size: var(--text-value); font-weight: 600; line-height: var(--text-value--line-height); color: var(--color-ink); }
+  .compare-dec { font-size: var(--text-note); color: var(--color-ink-faint); }
+  /* El error es el dato honesto del comparador: tamaño de etiqueta, no de nota al pie. */
+  .compare-err { font-size: var(--text-label); font-weight: 500; color: var(--color-ink-muted); }
+  .compare-err[data-level="high"] { color: var(--color-ink); font-weight: 600; }
+
+  /* ===================== Bartoš ===================== */
+  .cockpit-bartos { gap: 0.5rem; }
+  .cockpit-bartos p { margin: 0; }
+  .bartos-title {
+    margin: 0;
+    font-size: var(--text-label);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+  .bartos-who { display: block; font-size: var(--text-micro); font-weight: 400; color: var(--color-ink-faint); }
+  .bartos-grid { display: flex; flex-direction: column; margin: 0; }
+  .bartos-grid > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .bartos-grid dt { font-size: var(--text-micro); color: var(--color-ink-muted); }
+  .bartos-grid dd { margin: 0; font-size: var(--text-note); font-weight: 600; color: var(--color-ink); white-space: nowrap; }
+  .cockpit-bartos .text-note { font-size: var(--text-label); line-height: 1.45; }
+  @media (min-width: 768px) and (not ((min-width: 1024px) and (min-height: 700px))) {
+    .bartos-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--spacing-panel); }
+  }
+  @media (min-width: 1024px) and (min-height: 700px) {
+    .side-panel { padding: var(--spacing-stack) var(--spacing-gutter); gap: 0.5rem; }
+    .cockpit-bartos { gap: 0.375rem; }
+    .cockpit-bartos .text-note { font-size: var(--text-micro); line-height: 1.4; }
+    .bartos-grid > div { padding: 0.125rem 0; }
+  }
+  }
+
+  /* Fuera de capa para ganar a la utilidad .hidden: la etiqueta inactiva reserva su sitio. */
+  .compare-head .compare-tag-active.hidden { display: inline-block; visibility: hidden; }
+</style>

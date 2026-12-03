@@ -15,6 +15,7 @@ import {
   subscribeToRounds,
 } from '../services/roundsService';
 import { createLiveChart, type LiveChartController } from './liveChart';
+import { waitForChartFonts } from '../utils/fonts';
 
 const FIXED_N = 20;
 const FIXED_P = 0.5;
@@ -137,6 +138,17 @@ export function initLiveDashboardApp(): void {
   const btnCloseQrModal = getRequiredElement<HTMLButtonElement>('btn-close-qr-modal');
 
   let chartController: LiveChartController | null = null;
+  // El canvas no se redibuja al llegar la fuente: se crea la gráfica cuando ya está cargada.
+  let chartFontsReady = false;
+  let pendingChartInput: Parameters<typeof createLiveChart>[1] | null = null;
+
+  void waitForChartFonts().then(() => {
+    chartFontsReady = true;
+    if (!chartController && pendingChartInput) {
+      chartController = createLiveChart(chartCanvas, pendingChartInput);
+      pendingChartInput = null;
+    }
+  });
 
   const launchUrl = new URL(withBase('/lanzar'), window.location.origin).href;
   const readableShortUrl = `${window.location.host}${withBase('/lanzar')}`;
@@ -460,7 +472,11 @@ export function initLiveDashboardApp(): void {
     };
 
     if (!chartController) {
-      chartController = createLiveChart(chartCanvas, chartInput);
+      if (chartFontsReady) {
+        chartController = createLiveChart(chartCanvas, chartInput);
+      } else {
+        pendingChartInput = chartInput;
+      }
     } else {
       chartController.update(chartInput, animateDataArrival && !prefersReducedMotion);
     }

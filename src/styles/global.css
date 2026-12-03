@@ -1,14 +1,184 @@
 @import "tailwindcss";
 
+/*
+ * Sistema de diseño — "papel de probabilidad"
+ * --------------------------------------------
+ * Tema claro = valores de @theme (por defecto, /lanzar y /en-vivo).
+ * Tema oscuro = overrides bajo [data-theme="dark"] (hoy solo "/").
+ *
+ * Reglas fijas (CLAUDE.md / PRODUCT.md):
+ *  - signal-ok / signal-warn / signal-fail son EXCLUSIVOS del semáforo de condiciones.
+ *  - chart-normal (cian) es la curva Normal; no se usa como color de interfaz genérico.
+ *  - Contrastes verificados: texto ≥ 4.5:1 sobre surface, panel y panel-raised;
+ *    marcas de la gráfica y bordes de control ≥ 3:1 sobre panel.
+ */
+
+/* Tokens de legado: los usa el marcado actual de las tres páginas.
+   Se retiran cuando cada pantalla migre a los tokens por rol. */
 @theme {
-  --color-surface: #F8FAFC;
-  --color-ink: #0F172A;
   --color-primary: #4F46E5;
   --color-valid: #10B981;
   --color-alert: #E11D48;
+}
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+/* `static`: se emiten siempre, aunque ninguna clase los use todavía,
+   porque Chart.js y los scripts los leen con getComputedStyle. */
+@theme static {
+  /* ---------- Color por rol (valores del tema claro) ---------- */
+  --color-surface: #F8FAFC;
+  --color-panel: #FFFFFF;
+  --color-panel-raised: #F1F5F9;
+  --color-line: #E2E8F0;
+  --color-line-strong: #64748B;
+  --color-ink: #0F172A;
+  --color-ink-muted: #334155;
+  --color-ink-faint: #475569;
+  --color-focus: #0F172A;
+
+  --color-chart-binomial: #334155;
+  --color-chart-excluded: #738398;
+  --color-chart-normal: #0E7490;
+  --color-chart-normal-area: rgb(14 116 144 / 0.18);
+  --color-chart-cutoff: #0F172A;
+  --color-chart-grid: rgb(100 116 139 / 0.16);
+  --color-chart-glow: transparent;
+
+  --color-signal-ok: #15803D;
+  --color-signal-warn: #B45309;
+  --color-signal-fail: #BE123C;
+
+  --color-grid-minor: transparent;
+  --color-grid-major: transparent;
+
+  /* ---------- Tipografía por rol ----------
+     Fira Sans para interfaz y títulos; Fira Code (font-mono) para data-*.
+     Interlineado, tracking y peso se compensan en oscuro más abajo. */
+  --text-title: 1.75rem;              /* 28px — h1 de la pantalla */
+  --text-title--line-height: 1.2;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 600;
+
+  --text-heading: 1.125rem;           /* 18px — título de panel */
+  --text-heading--line-height: 1.35;
+  --text-heading--letter-spacing: 0em;
+  --text-heading--font-weight: 600;
+
+  --text-body: 1rem;                  /* 16px — mínimo para texto corrido */
+  --text-body--line-height: 1.5;
+  --text-body--letter-spacing: 0em;
+
+  --text-label: 0.8125rem;            /* 13px — etiquetas densas */
+  --text-label--line-height: 1.4;
+  --text-label--letter-spacing: 0.01em;
+  --text-label--font-weight: 500;
+
+  --text-data-lg: 2rem;               /* 32px — dato grande (Fira Code) */
+  --text-data-lg--line-height: 1.1;
+  --text-data-lg--letter-spacing: -0.01em;
+  --text-data-lg--font-weight: 500;
+
+  --text-data: 0.9375rem;             /* 15px — dato pequeño (Fira Code) */
+  --text-data--line-height: 1.4;
+  --text-data--letter-spacing: 0em;
+  --text-data--font-weight: 500;
+
+  --text-value: 1.375rem;             /* 22px — valor de lectura (n, p, k, %, Z) */
+  --text-value--line-height: 1.15;
+
+  --text-note: 0.875rem;              /* 14px — notas y ayudas */
+  --text-note--line-height: 1.5;
+  --text-note--letter-spacing: 0em;
+
+  --text-micro: 0.75rem;              /* 12px — suelo absoluto (ejes, leyendas) */
+  --text-micro--line-height: 1.35;
+  --text-micro--letter-spacing: 0.01em;
+  --text-micro--font-weight: 500;
+
+  /* ---------- Espaciado (múltiplos de la base de 4px de Tailwind) ---------- */
+  --spacing: 0.25rem;
+  --spacing-stack: 0.75rem;           /* 12px — entre elementos de un grupo */
+  --spacing-gutter: 1rem;             /* 16px — margen lateral en móvil */
+  --spacing-panel: 1.25rem;           /* 20px — relleno interior de panel */
+  --spacing-section: 2rem;            /* 32px — entre bloques */
+  --spacing-target: 2.75rem;          /* 44px — objetivo táctil mínimo */
+
+  /* ---------- Radios (una escala corta: instrumento, no app de consumo) ---------- */
+  --radius-mark: 0.125rem;            /* 2px — barras, marcas de la gráfica */
+  --radius-control: 0.375rem;         /* 6px — botones, entradas, chips */
+  --radius-panel: 0.625rem;           /* 10px — paneles */
+  --radius-pill: 9999px;              /* solo pista del slider e interruptor */
+
+  /* ---------- Movimiento (solo transform y opacity) ---------- */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);   /* llegada: entradas, cambios de valor */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);      /* estados: hover, toggle */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);          /* salida: más corta que la entrada */
+  --duration-instant: 100ms;          /* respuesta a la pulsación */
+  --duration-fast: 160ms;             /* hover, foco, toggle */
+  --duration-base: 240ms;             /* cambio de dato, aparición de panel */
+  --duration-slow: 400ms;             /* transición de la gráfica */
+}
+
+/* Las variables --font-fira-* las inyecta <Font /> (API de fuentes de Astro). */
+@theme inline {
+  --font-sans: var(--font-fira-sans);
+  --font-mono: var(--font-fira-code);
+}
+
+/* ================= Tema oscuro ================= */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Tinta azul con leve tinte cian (hue 220), nunca negro puro. */
+  --color-surface: oklch(19.5% 0.026 220);        /* #06181D */
+  --color-panel: oklch(23.5% 0.028 220);          /* #0E2127 — un escalón más claro */
+  --color-panel-raised: oklch(27.5% 0.03 220);    /* #162B32 — controles, hover */
+  --color-line: oklch(34% 0.028 220);             /* #273C42 — separadores (decorativo) */
+  --color-line-strong: oklch(58% 0.03 220);       /* #677F87 — bordes de control, 3.9:1 */
+  --color-ink: oklch(95.5% 0.018 88);             /* #F5F0E3 — marfil, no blanco puro */
+  --color-ink-muted: oklch(80% 0.022 85);         /* #C4BDAE */
+  --color-ink-faint: oklch(72% 0.02 215);         /* #97A8AC */
+  --color-focus: oklch(95.5% 0.018 88);
+
+  --color-chart-binomial: oklch(90% 0.035 85);    /* #E9DDC4 — barras incluidas, marfil */
+  --color-chart-excluded: oklch(56% 0.025 222);   /* #65787F — barras excluidas, atenuadas */
+  --color-chart-normal: oklch(80% 0.125 208);     /* #3BD4E8 — curva Normal */
+  --color-chart-normal-area: oklch(80% 0.125 208 / 0.26);
+  --color-chart-cutoff: oklch(95.5% 0.018 88);
+  --color-chart-grid: oklch(80% 0.05 210 / 0.1);
+  --color-chart-glow: oklch(80% 0.125 208 / 0.09);
+
+  /* Semáforo: separados del cian y entre sí también en protan/deutan
+     (ΔE OKLab mínimo ≈ 11). El estado siempre lleva además ícono y texto. */
+  --color-signal-ok: oklch(64% 0.17 138);         /* #52A32F */
+  --color-signal-warn: oklch(88% 0.12 85);        /* #FCD176 */
+  --color-signal-fail: oklch(72% 0.17 10);        /* #FB718C */
+
+  /* Papel milimetrado: 1 mm ≈ 8px, cuadro mayor cada 5 mm. */
+  --color-grid-minor: oklch(80% 0.05 210 / 0.035);
+  --color-grid-major: oklch(80% 0.05 210 / 0.075);
+
+  /* Compensación sobre fondo oscuro: más aire, algo de tracking, +1 peso en lo pequeño. */
+  --text-body--line-height: 1.6;
+  --text-body--letter-spacing: 0.005em;
+  --text-heading--letter-spacing: 0.005em;
+  --text-label--line-height: 1.45;
+  --text-label--letter-spacing: 0.025em;
+  --text-label--font-weight: 600;
+  --text-data--letter-spacing: 0.01em;
+  --text-note--line-height: 1.6;
+  --text-note--letter-spacing: 0.01em;
+  --text-micro--line-height: 1.4;
+  --text-micro--letter-spacing: 0.03em;
+  --text-micro--font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0ms;
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
 }
 
 @layer base {
@@ -16,6 +186,9 @@
     background-color: var(--color-surface);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: var(--text-body--line-height);
+    letter-spacing: var(--text-body--letter-spacing);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -25,50 +198,138 @@
     background-color: var(--color-surface);
     color: var(--color-ink);
   }
+
+  /* Fondo de papel de probabilidad: solo en oscuro, fijo, sin degradados decorativos. */
+  :root[data-theme="dark"] body {
+    background-image:
+      linear-gradient(to right, var(--color-grid-major) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-grid-major) 1px, transparent 1px),
+      linear-gradient(to right, var(--color-grid-minor) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-grid-minor) 1px, transparent 1px);
+    background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
+    background-attachment: fixed;
+  }
+
+  :root[data-theme="dark"] ::selection {
+    background-color: oklch(95.5% 0.018 88 / 0.22);
+    color: var(--color-ink);
+  }
+
+  :root[data-theme="dark"] {
+    accent-color: var(--color-ink);
+    caret-color: var(--color-ink);
+    scrollbar-color: var(--color-line-strong) var(--color-surface);
+  }
+
+  h1 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre,
+  .font-mono {
+    font-variant-ligatures: none;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
+/* Brillo suave detrás de la gráfica (aplicar al contenedor de la gráfica). */
+@utility chart-glow {
+  background-image: radial-gradient(
+    ellipse 70% 60% at 50% 55%,
+    var(--color-chart-glow),
+    transparent 70%
+  );
+}
+
+/* ================= Slider ================= *
+ * El input mide 44px de alto (objetivo táctil); la pista visible es de 6px
+ * y el thumb tiene 44px de área con un disco visible de 20px. */
 input[type="range"].sim-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 0.5rem;
-  border-radius: 9999px;
-  background-color: #E2E8F0;
+  height: var(--spacing-target);
+  background: transparent;
   cursor: pointer;
+  touch-action: pan-y;
 }
 
 input[type="range"].sim-slider:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 3px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+input[type="range"].sim-slider::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-line-strong);
+}
+
+input[type="range"].sim-slider::-moz-range-track {
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-line-strong);
 }
 
 input[type="range"].sim-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 9999px;
-  background-color: var(--color-primary);
-  border: 2.5px solid #FFFFFF;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
-  transition: transform 0.12s ease, background-color 0.12s ease;
-}
-
-input[type="range"].sim-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
-  background-color: #4338CA;
+  width: var(--spacing-target);
+  height: var(--spacing-target);
+  margin-top: calc((0.375rem - var(--spacing-target)) / 2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  /* disco de 20px en tinta + anillo del color de fondo + resto transparente */
+  background: radial-gradient(
+    circle closest-side,
+    var(--color-ink) 0 calc(10 / 22 * 100%),
+    var(--color-panel) calc(10 / 22 * 100%) calc(12.5 / 22 * 100%),
+    transparent calc(12.5 / 22 * 100% + 0.5px)
+  );
+  transition: transform var(--duration-fast) var(--ease-standard);
 }
 
 input[type="range"].sim-slider::-moz-range-thumb {
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 9999px;
-  background-color: var(--color-primary);
-  border: 2.5px solid #FFFFFF;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  width: var(--spacing-target);
+  height: var(--spacing-target);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(
+    circle closest-side,
+    var(--color-ink) 0 calc(10 / 22 * 100%),
+    var(--color-panel) calc(10 / 22 * 100%) calc(12.5 / 22 * 100%),
+    transparent calc(12.5 / 22 * 100% + 0.5px)
+  );
+  transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-input[type="range"].sim-slider::-moz-range-thumb:hover {
-  transform: scale(1.12);
-  background-color: #4338CA;
+input[type="range"].sim-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+input[type="range"].sim-slider:hover::-moz-range-thumb {
+  transform: scale(1.1);
+}
+
+input[type="range"].sim-slider:active::-webkit-slider-thumb {
+  transform: scale(0.94);
+  transition-duration: var(--duration-instant);
+}
+
+input[type="range"].sim-slider:active::-moz-range-thumb {
+  transform: scale(0.94);
+  transition-duration: var(--duration-instant);
+}
+
+input[type="range"].sim-slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }

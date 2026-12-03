@@ -20,6 +20,7 @@ import {
   type EmpiricalStats,
   type ProbabilityType,
 } from '../utils/stats';
+import { getFontStack } from '../utils/fonts';
 
 Chart.register(
   BarController,
@@ -111,7 +112,7 @@ function createLiveCutoffPlugin(state: LivePluginState): Plugin {
         ctx.setLineDash([]);
 
         const text = formatCutoffTag(bound.value);
-        ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+        ctx.font = `600 11px ${getFontStack('mono')}`;
         const textWidth = ctx.measureText(text).width;
         const padX = 7;
         const badgeW = textWidth + padX * 2;
@@ -298,6 +299,9 @@ export function createLiveChart(
     order: 1,
   };
 
+  const monoFont = getFontStack('mono');
+  const sansFont = getFontStack('sans');
+
   const chart = new Chart(canvas, {
     type: 'bar',
     data: {
@@ -323,12 +327,12 @@ export function createLiveChart(
           filter: (item) => item.datasetIndex === 0 || item.datasetIndex === 3,
           backgroundColor: '#0F172A',
           titleFont: {
-            family: '"JetBrains Mono", ui-monospace, monospace',
+            family: monoFont,
             size: 12,
             weight: 'bold',
           },
           bodyFont: {
-            family: '"JetBrains Mono", ui-monospace, monospace',
+            family: monoFont,
             size: 12,
           },
           padding: 10,
@@ -372,7 +376,7 @@ export function createLiveChart(
             autoSkip: true,
             autoSkipPadding: 6,
             font: {
-              family: '"JetBrains Mono", ui-monospace, monospace',
+              family: monoFont,
               size: 11,
             },
             callback(value) {
@@ -387,7 +391,7 @@ export function createLiveChart(
             text: 'Número de Caras por ronda (x = 0 … 20)',
             color: '#475569',
             font: {
-              family: '"Inter", system-ui, sans-serif',
+              family: sansFont,
               size: 12,
               weight: 600,
             },
@@ -407,7 +411,7 @@ export function createLiveChart(
             color: '#334155',
             maxTicksLimit: 6,
             font: {
-              family: '"JetBrains Mono", ui-monospace, monospace',
+              family: monoFont,
               size: 11,
             },
             callback(value) {
@@ -420,7 +424,7 @@ export function createLiveChart(
             text: 'Frecuencia relativa / Densidad',
             color: '#475569',
             font: {
-              family: '"Inter", system-ui, sans-serif',
+              family: sansFont,
               size: 12,
               weight: 600,
             },
