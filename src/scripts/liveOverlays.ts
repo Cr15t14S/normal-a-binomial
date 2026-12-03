@@ -1,6 +1,6 @@
 /**
  * Capas interactivas de /en-vivo: QR ampliable, explicaciones de los indicadores,
- * menú del docente y reinicio protegido con contraseña.
+ * menú del docente y reinicio con la sesión de Google del docente.
  *
  * Movimiento (GSAP, solo transform y opacity):
  * - Momento principal: el QR "sale" de su esquina hasta el centro (FLIP) y vuelve al cerrar.
@@ -9,16 +9,14 @@
  */
 import gsap from 'gsap';
 import QRCode from 'qrcode';
-import { clearAllRounds } from '../services/roundsService';
+import { RoundsPermissionError, clearAllRounds } from '../services/roundsService';
 import {
-  MIN_PASSWORD_LENGTH,
-  changeAdminPassword,
-  getLockRemainingMs,
-  hasAdminPassword,
-  isAdminLockSupported,
-  setAdminPassword,
-  verifyAdminPassword,
-} from '../utils/adminLock';
+  SignInError,
+  getTeacherEmail,
+  onTeacherAuthChange,
+  signInTeacher,
+  signOutTeacher,
+} from '../services/authService';
 import { formatCount } from '../utils/format';
 import { createDialog, prefersReducedMotion, type DialogController } from '../utils/dialog';
 
@@ -284,7 +282,9 @@ export function initTeacherMenu(actions: TeacherMenuActions): { close: (restoreF
   const copyBtn = byId<HTMLButtonElement>('btn-copy-launch');
 
   const items = (): HTMLButtonElement[] =>
-    Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).filter((b) => !b.disabled);
+    Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).filter(
+      (b) => !b.disabled && !b.closest('[hidden]')
+    );
 
   function focusItem(index: number): void {
     const list = items();
@@ -449,9 +449,35 @@ export function initTeacherMenu(actions: TeacherMenuActions): { close: (restoreF
   return { close };
 }
 
-/* ======================= Reinicio con contraseña ======================= */
+/* ===================== Sesión del docente (Google) ===================== */
 
-type AdminStep = 'set' | 'verify' | 'confirm' | 'change' | 'unsupported';
+/** Muestra "Cerrar sesión" y la cuenta en el menú solo mientras hay sesión. */
+export function initTeacherSession(): void {
+  const wrap = document.getElementById('teacher-session');
+  const email = document.getElementById('teacher-session-email');
+  const signOutBtn = document.getElementById('btn-sign-out');
+  if (!wrap || !email || !signOutBtn) {
+    return;
+  }
+
+  onTeacherAuthChange((user) => {
+    wrap.hidden = !user;
+    email.textContent = user ? (user.email ?? user.displayName ?? 'Sesión iniciada') : '';
+  });
+
+  signOutBtn.addEventListener('click', async () => {
+    try {
+      await signOutTeacher();
+      showToast('Sesión cerrada');
+    } catch {
+      showToast('No se pudo cerrar la sesión');
+    }
+  });
+}
+
+/* ====================== Reinicio con sesión de Google ====================== */
+
+type AdminStep = 'signin' | 'confirm';
 
 export function initAdminReset(options: {
   opener: HTMLButtonElement;
@@ -465,6 +491,7 @@ export function initAdminReset(options: {
   const closeBtn = byId<HTMLButtonElement>('btn-close-admin');
   const confirmText = byId<HTMLElement>('admin-confirm-text');
   const confirmBtn = byId<HTMLButtonElement>('admin-confirm-btn');
+  const otherAccountBtn = byId<HTMLButtonElement>('admin-other-account-btn');
   const steps = new Map<AdminStep, HTMLElement>(
     Array.from(panel.querySelectorAll<HTMLElement>('[data-admin-step]')).map((el) => [
       el.dataset.adminStep as AdminStep,
@@ -473,38 +500,25 @@ export function initAdminReset(options: {
   );
 
   let busy = false;
-  let lockTimer: number | undefined;
   let pendingCount = 0;
 
-  const fieldsOf = (s: AdminStep): HTMLInputElement[] =>
-    Array.from(steps.get(s)?.querySelectorAll<HTMLInputElement>('input') ?? []);
   const errorOf = (s: AdminStep): HTMLElement | null =>
     steps.get(s)?.querySelector<HTMLElement>('[data-admin-error]') ?? null;
   const submitOf = (s: AdminStep): HTMLButtonElement | null =>
     steps.get(s)?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
 
-  function setError(s: AdminStep, message: string, invalid: HTMLInputElement[] = []): void {
+  function setError(s: AdminStep, message: string): void {
     const el = errorOf(s);
     if (el) {
       el.textContent = message;
-    }
-    for (const input of fieldsOf(s)) {
-      if (invalid.includes(input)) {
-        input.setAttribute('aria-invalid', 'true');
-      } else {
-        input.removeAttribute('aria-invalid');
-      }
     }
   }
 
   function clearForms(): void {
     for (const s of steps.keys()) {
-      for (const input of fieldsOf(s)) {
-        input.value = '';
-        input.removeAttribute('aria-invalid');
-      }
       setError(s, '');
     }
+    otherAccountBtn.hidden = true;
   }
 
   function setBusy(s: AdminStep, value: boolean, label?: string): void {
@@ -519,9 +533,6 @@ export function initAdminReset(options: {
         submit.textContent = submit.dataset.label;
         delete submit.dataset.label;
       }
-    }
-    for (const input of fieldsOf(s)) {
-      input.disabled = value;
     }
     for (const cancel of steps.get(s)?.querySelectorAll<HTMLButtonElement>('[data-admin-cancel]') ?? []) {
       cancel.disabled = value;
@@ -552,47 +563,14 @@ export function initAdminReset(options: {
     const first =
       next === 'confirm'
         ? current.querySelector<HTMLButtonElement>('[data-admin-cancel]')
-        : fieldsOf(next).find((i) => !i.disabled) ?? submitOf(next);
+        : submitOf(next);
     first?.focus();
-    if (next === 'verify') {
-      syncLock();
-    }
-  }
-
-  /** Bloqueo tras demasiados intentos: desactiva el campo y cuenta hacia atrás. */
-  function syncLock(): void {
-    window.clearInterval(lockTimer);
-    const remaining = getLockRemainingMs();
-    const input = fieldsOf('verify')[0];
-    const submit = submitOf('verify');
-    if (remaining <= 0) {
-      if (input) input.disabled = false;
-      if (submit) submit.disabled = false;
-      return;
-    }
-    if (input) input.disabled = true;
-    if (submit) submit.disabled = true;
-    const tick = (): void => {
-      const ms = getLockRemainingMs();
-      if (ms <= 0) {
-        window.clearInterval(lockTimer);
-        setError('verify', 'Ya puedes intentarlo de nuevo.');
-        if (input) {
-          input.disabled = false;
-          input.focus();
-        }
-        if (submit) submit.disabled = false;
-        return;
-      }
-      setError('verify', `Demasiados intentos fallidos. Espera ${Math.ceil(ms / 1000)} s para volver a intentarlo.`);
-    };
-    tick();
-    lockTimer = window.setInterval(tick, 1000);
   }
 
   function goToConfirm(): void {
     pendingCount = options.getRoundCount();
     const noun = pendingCount === 1 ? 'ronda' : 'rondas';
+    otherAccountBtn.hidden = true;
     if (pendingCount === 0) {
       confirmText.textContent = 'No hay rondas para borrar.';
       confirmBtn.hidden = true;
@@ -611,76 +589,29 @@ export function initAdminReset(options: {
     inertTargets: options.inertTargets,
     fallbackFocus: options.fallbackFocus,
     canDismiss: () => !busy,
-    onClose: () => {
-      window.clearInterval(lockTimer);
-      clearForms();
-    },
+    onClose: clearForms,
   });
 
-  /* ---- Envíos de cada paso ---- */
-  steps.get('set')?.addEventListener('submit', async (e) => {
+  /* ---- Paso: iniciar sesión con Google ---- */
+  steps.get('signin')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
-    const [pass, confirm] = fieldsOf('set') as [HTMLInputElement, HTMLInputElement];
-    if (pass.value.length < MIN_PASSWORD_LENGTH) {
-      setError('set', `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`, [pass]);
-      pass.focus();
-      return;
-    }
-    if (pass.value !== confirm.value) {
-      setError('set', 'Las contraseñas no coinciden.', [confirm]);
-      confirm.focus();
-      return;
-    }
-    setError('set', '');
-    setBusy('set', true, 'Guardando…');
-    const error = await setAdminPassword(pass.value);
-    setBusy('set', false);
-    pass.value = '';
-    confirm.value = '';
-    if (error) {
-      setError('set', error, [pass]);
-      return;
-    }
-    goToConfirm();
-  });
-
-  steps.get('verify')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (busy || getLockRemainingMs() > 0) return;
-    const [pass] = fieldsOf('verify') as [HTMLInputElement];
-    if (!pass.value) {
-      setError('verify', 'Escribe la contraseña.', [pass]);
-      pass.focus();
-      return;
-    }
-    setBusy('verify', true, 'Comprobando…');
-    const result = await verifyAdminPassword(pass.value);
-    setBusy('verify', false);
-    pass.value = '';
-    if (result.ok) {
-      setError('verify', '');
+    setError('signin', '');
+    setBusy('signin', true, 'Abriendo Google…');
+    try {
+      await signInTeacher();
+      setBusy('signin', false);
       goToConfirm();
-      return;
+    } catch (error) {
+      setBusy('signin', false);
+      setError(
+        'signin',
+        error instanceof SignInError ? error.message : 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.'
+      );
     }
-    if (result.reason === 'locked') {
-      syncLock();
-      pass.removeAttribute('aria-invalid');
-      return;
-    }
-    if (result.reason === 'no-password') {
-      show('set');
-      return;
-    }
-    const left = result.remainingAttempts;
-    setError(
-      'verify',
-      `Contraseña incorrecta. ${left === 1 ? 'Queda 1 intento' : `Quedan ${left} intentos`} antes de un bloqueo temporal.`,
-      [pass]
-    );
-    pass.focus();
   });
 
+  /* ---- Paso: confirmar y borrar ---- */
   steps.get('confirm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
@@ -693,58 +624,21 @@ export function initAdminReset(options: {
       }
       setBusy('confirm', false);
       dialog.close();
-    } catch {
-      setError('confirm', 'No se pudieron borrar las rondas. Inténtalo de nuevo.');
-    } finally {
-      if (busy) setBusy('confirm', false);
-    }
-  });
-
-  steps.get('change')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (busy) return;
-    const [current, next, confirm] = fieldsOf('change') as [HTMLInputElement, HTMLInputElement, HTMLInputElement];
-    if (getLockRemainingMs() > 0) {
-      show('verify');
-      return;
-    }
-    if (next.value.length < MIN_PASSWORD_LENGTH) {
-      setError('change', `La nueva contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`, [next]);
-      next.focus();
-      return;
-    }
-    if (next.value !== confirm.value) {
-      setError('change', 'Las contraseñas nuevas no coinciden.', [confirm]);
-      confirm.focus();
-      return;
-    }
-    setBusy('change', true, 'Guardando…');
-    const result = await changeAdminPassword(current.value, next.value);
-    setBusy('change', false);
-    current.value = '';
-    next.value = '';
-    confirm.value = '';
-    if (result.ok) {
-      showToast('Contraseña actualizada');
-      show('verify');
-      setError('verify', 'Contraseña actualizada. Escríbela para continuar.');
-      return;
-    }
-    if (result.reason === 'locked') {
-      show('verify');
-      return;
-    }
-    if (result.reason === 'wrong') {
-      setError(
-        'change',
-        `La contraseña actual no es correcta. ${result.remainingAttempts === 1 ? 'Queda 1 intento' : `Quedan ${result.remainingAttempts} intentos`}.`,
-        [current]
-      );
-      current.focus();
-      return;
-    }
-    if (result.reason === 'invalid') {
-      setError('change', result.message, [next]);
+    } catch (error) {
+      setBusy('confirm', false);
+      if (error instanceof RoundsPermissionError && error.reason === 'no-session') {
+        show('signin');
+        setError('signin', 'Tu sesión terminó. Inicia sesión con Google para continuar.');
+      } else if (error instanceof RoundsPermissionError) {
+        // Sin permiso: se cierra la sesión de esa cuenta y se ofrece probar con otra.
+        setError('confirm', 'Esta cuenta no tiene permiso para reiniciar. Se cerró su sesión; puedes intentarlo con otra cuenta.');
+        confirmBtn.hidden = true;
+        otherAccountBtn.hidden = false;
+        otherAccountBtn.focus();
+        void signOutTeacher().catch(() => {});
+      } else {
+        setError('confirm', 'No se pudieron borrar las rondas. Inténtalo de nuevo.');
+      }
     }
   });
 
@@ -767,12 +661,10 @@ export function initAdminReset(options: {
   options.opener.addEventListener('click', () => {
     clearForms();
     dialog.open(options.fallbackFocus);
-    if (!isAdminLockSupported()) {
-      show('unsupported');
-    } else if (!hasAdminPassword()) {
-      show('set');
+    if (getTeacherEmail()) {
+      goToConfirm();
     } else {
-      show('verify');
+      show('signin');
     }
   });
 

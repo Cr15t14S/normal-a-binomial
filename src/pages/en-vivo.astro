@@ -131,6 +131,12 @@ const kpis = [
               Reiniciar rondas…
             </button>
           </li>
+          <li role="none" id="teacher-session" hidden>
+            <p id="teacher-session-email" class="menu-note font-mono"></p>
+            <button id="btn-sign-out" type="button" role="menuitem" tabindex="-1" class="menu-item">
+              Cerrar sesión
+            </button>
+          </li>
         </ul>
 
         <p id="live-toast" role="status" aria-live="polite" class="live-toast"></p>
@@ -387,14 +393,14 @@ const kpis = [
     </div>
   </div>
 
-  <!-- Reinicio protegido con contraseña -->
+  <!-- Reinicio con sesión de Google del docente -->
   <div id="admin-dialog" class="dlg hidden">
     <div id="admin-backdrop" class="dlg-backdrop"></div>
     <div
       id="admin-panel"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="admin-title-verify"
+      aria-labelledby="admin-title-signin"
       tabindex="-1"
       class="dlg-panel"
     >
@@ -402,38 +408,14 @@ const kpis = [
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
       </button>
 
-      <!-- Paso: definir contraseña (primer uso) -->
-      <form data-admin-step="set" class="dlg-step" novalidate hidden>
-        <h2 id="admin-title-set" class="dlg-title">Define una contraseña de docente</h2>
-        <p class="dlg-text">Protege el reinicio de rondas. Se guarda solo en este navegador, cifrada como hash. Mínimo 6 caracteres.</p>
-        <label class="dlg-field">
-          <span class="dlg-label">Nueva contraseña</span>
-          <input id="admin-set-pass" type="password" autocomplete="new-password" minlength="6" required class="dlg-input" />
-        </label>
-        <label class="dlg-field">
-          <span class="dlg-label">Repite la contraseña</span>
-          <input id="admin-set-confirm" type="password" autocomplete="new-password" minlength="6" required class="dlg-input" />
-        </label>
+      <!-- Paso: iniciar sesión con Google (solo si no hay sesión) -->
+      <form data-admin-step="signin" class="dlg-step" novalidate hidden>
+        <h2 id="admin-title-signin" class="dlg-title">Reiniciar rondas</h2>
+        <p class="dlg-text">Para reiniciar las rondas inicia sesión con la cuenta de Google del docente.</p>
         <p class="dlg-error" data-admin-error aria-live="polite"></p>
         <div class="dlg-actions">
           <button type="button" class="dlg-btn" data-admin-cancel>Cancelar</button>
-          <button type="submit" class="dlg-btn dlg-btn-primary">Guardar y continuar</button>
-        </div>
-      </form>
-
-      <!-- Paso: pedir contraseña -->
-      <form data-admin-step="verify" class="dlg-step" novalidate hidden>
-        <h2 id="admin-title-verify" class="dlg-title">Reiniciar rondas</h2>
-        <p class="dlg-text">Escribe la contraseña de docente para continuar.</p>
-        <label class="dlg-field">
-          <span class="dlg-label">Contraseña</span>
-          <input id="admin-verify-pass" type="password" autocomplete="current-password" required class="dlg-input" />
-        </label>
-        <p class="dlg-error" data-admin-error aria-live="polite"></p>
-        <div class="dlg-actions">
-          <button type="button" class="dlg-btn dlg-btn-link" data-admin-goto="change">Cambiar contraseña</button>
-          <button type="button" class="dlg-btn" data-admin-cancel>Cancelar</button>
-          <button type="submit" class="dlg-btn dlg-btn-primary">Continuar</button>
+          <button id="admin-signin-btn" type="submit" class="dlg-btn dlg-btn-primary">Iniciar sesión con Google</button>
         </div>
       </form>
 
@@ -443,41 +425,11 @@ const kpis = [
         <p id="admin-confirm-text" class="dlg-text dlg-text-strong">Se borrarán 0 rondas. Esta acción no se puede deshacer.</p>
         <p class="dlg-error" data-admin-error aria-live="polite"></p>
         <div class="dlg-actions">
+          <button id="admin-other-account-btn" type="button" class="dlg-btn dlg-btn-link" data-admin-goto="signin" hidden>Usar otra cuenta</button>
           <button type="button" class="dlg-btn" data-admin-cancel>Cancelar</button>
           <button id="admin-confirm-btn" type="submit" class="dlg-btn dlg-btn-primary">Borrar rondas</button>
         </div>
       </form>
-
-      <!-- Paso: cambiar contraseña -->
-      <form data-admin-step="change" class="dlg-step" novalidate hidden>
-        <h2 id="admin-title-change" class="dlg-title">Cambiar contraseña</h2>
-        <label class="dlg-field">
-          <span class="dlg-label">Contraseña actual</span>
-          <input id="admin-change-current" type="password" autocomplete="current-password" required class="dlg-input" />
-        </label>
-        <label class="dlg-field">
-          <span class="dlg-label">Nueva contraseña</span>
-          <input id="admin-change-new" type="password" autocomplete="new-password" minlength="6" required class="dlg-input" />
-        </label>
-        <label class="dlg-field">
-          <span class="dlg-label">Repite la nueva contraseña</span>
-          <input id="admin-change-confirm" type="password" autocomplete="new-password" minlength="6" required class="dlg-input" />
-        </label>
-        <p class="dlg-error" data-admin-error aria-live="polite"></p>
-        <div class="dlg-actions">
-          <button type="button" class="dlg-btn" data-admin-goto="verify">Volver</button>
-          <button type="submit" class="dlg-btn dlg-btn-primary">Guardar contraseña</button>
-        </div>
-      </form>
-
-      <!-- Paso: sin Web Crypto (http en una IP de la red local) -->
-      <div data-admin-step="unsupported" class="dlg-step" hidden>
-        <h2 id="admin-title-unsupported" class="dlg-title">Reinicio no disponible aquí</h2>
-        <p class="dlg-text">La protección con contraseña necesita una conexión segura (https) o localhost. Abre el panel desde la dirección publicada para reiniciar las rondas.</p>
-        <div class="dlg-actions">
-          <button type="button" class="dlg-btn dlg-btn-primary" data-admin-cancel>Entendido</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -560,6 +512,7 @@ const kpis = [
     cursor: pointer;
   }
   a.menu-item { text-decoration: none; }
+  .menu-note { margin: 0; padding: 0.5rem 0.75rem 0; font-size: 0.8125rem; color: var(--color-ink-muted); overflow-wrap: anywhere; }
   .live-conn-status { margin-top: 0.5rem; font-size: 0.875rem; color: var(--color-ink-muted); }
   .live-conn-status[hidden] { display: none; }
   .menu-item:hover:not(:disabled), .menu-item:focus-visible { background-color: var(--color-panel-raised); }
