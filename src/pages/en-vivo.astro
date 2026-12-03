@@ -340,7 +340,8 @@ const kpis = [
         <span data-level="fail"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="font-mono">&gt;2σ</span></span>
       </p>
       </div>
-      <ul id="recent-rounds-feed" class="feed-strip" aria-labelledby="live-feed-title"></ul>
+      <p id="feed-cap-note" class="feed-note" hidden></p>
+      <ul id="recent-rounds-feed" class="feed-strip" tabindex="0" aria-label="Lista de rondas recibidas, desplazable"></ul>
       <p id="rounds-live" role="status" aria-live="polite" class="sr-only"></p>
     </section>
 
@@ -866,14 +867,25 @@ const kpis = [
     border-radius: var(--radius-panel);
     background-color: var(--color-panel);
   }
-  .feed-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+  .feed-head { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+  .feed-note { flex: none; margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--color-ink-muted); }
+  /* Zona con scroll vertical propio: la cabecera de la caja queda fija. En móvil/tablet tiene altura máxima. */
   .feed-strip {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr));
     align-content: start;
     gap: 0.375rem;
     min-width: 0;
+    min-height: 0;
+    max-height: 16rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-anchor: none; /* la posición la gobierna liveArrivals.ts, no el navegador */
+    padding-right: 0.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) var(--color-panel);
   }
+  .feed-strip:focus-visible { outline-offset: 2px; }
   .chip {
     display: inline-flex;
     align-items: center;
@@ -1069,6 +1081,8 @@ const kpis = [
     .live-ctrl { grid-area: ctrl; flex-wrap: wrap; row-gap: 0.5rem; }
     .live-side { grid-area: side; }
     .live-feed { grid-area: feed; overflow: hidden; }
+    /* La lista ocupa el alto restante de la caja y es la que hace scroll. */
+    .feed-strip { flex: 1 1 0; max-height: none; }
     .live-qr { grid-area: qr; }
 
     .plot-canvas { flex: 1 1 0; height: auto; min-height: 0; }
