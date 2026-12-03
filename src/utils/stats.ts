@@ -8,12 +8,23 @@ export interface SimulationParams {
   useCC: boolean;
 }
 
+/** Nivel del semáforo: ok ≥ 10, warn entre 5 y 10, fail < 5 (sobre min(n·p, n·(1−p))). */
+export type ConditionLevel = 'ok' | 'warn' | 'fail';
+
 export interface ConditionStatus {
   np: number;
   nq: number;
+  /** n·p ≥ 5 (semántica histórica: condición mínima cumplida). */
   npValid: boolean;
+  /** n·(1−p) ≥ 5. */
   nqValid: boolean;
+  /** Ambas ≥ 5: la aproximación es aplicable (no cambia con el semáforo de tres niveles). */
   isValid: boolean;
+  /** Nivel de cada condición por separado. */
+  npLevel: ConditionLevel;
+  nqLevel: ConditionLevel;
+  /** Nivel global: el peor de los dos. */
+  level: ConditionLevel;
   label: string;
 }
 
@@ -166,12 +177,82 @@ export function normalCDF(x: number, mu: number, sigma: number): number {
   return Math.min(1, Math.max(0, cdf));
 }
 
+/** Umbral mínimo (aproximación aplicable). */
+export const CONDITION_MIN = 5;
+/** Umbral recomendado (aproximación sólida). */
+export const CONDITION_STRONG = 10;
+
+function levelFor(value: number): ConditionLevel {
+  if (value >= CONDITION_STRONG - CONDITION_EPSILON) {
+    return 'ok';
+  }
+  if (value >= CONDITION_MIN - CONDITION_EPSILON) {
+    return 'warn';
+  }
+  return 'fail';
+}
+
+const LEVEL_RANK: Record<ConditionLevel, number> = { ok: 0, warn: 1, fail: 2 };
+
+/** Gravedad comparable: ok 0 < warn 1 < fail 2. */
+export function conditionSeverity(level: ConditionLevel): number {
+  return LEVEL_RANK[level];
+}
+
+/**
+ * Formatea con un decimal, pero añade precisión si el redondeo cruzaría el umbral
+ * (p. ej. 4.96 no se muestra como "5.0 < 5").
+ */
+function formatConditionValue(value: number, threshold: number): string {
+  for (const digits of [1, 2, 3]) {
+    const text = value.toFixed(digits);
+    const rounded = Number(text);
+    if ((value < threshold) === (rounded < threshold)) {
+      return text;
+    }
+  }
+  return value.toFixed(3);
+}
+
+function describeCondition(
+  np: number,
+  nq: number,
+  npLevel: ConditionLevel,
+  nqLevel: ConditionLevel,
+  level: ConditionLevel
+): string {
+  if (level === 'ok') {
+    return 'Aproximación sólida';
+  }
+
+  // Espacios de no separación ( ) para que "n·p = 6.0" o "≥ 10" nunca se partan.
+  const nb = ' ';
+  const target = level === 'fail' ? 'fail' : 'warn';
+  const threshold = level === 'fail' ? CONDITION_MIN : CONDITION_STRONG;
+  const parts: string[] = [];
+  if (npLevel === target) {
+    parts.push(`n·p${nb}=${nb}${formatConditionValue(np, threshold)}`);
+  }
+  if (nqLevel === target) {
+    parts.push(`n·(1−p)${nb}=${nb}${formatConditionValue(nq, threshold)}`);
+  }
+  const which = parts.join(' y ');
+
+  return level === 'fail'
+    ? `Condición incumplida: ${which}${nb}<${nb}${CONDITION_MIN}`
+    : `Válida, pero justa: ${which} (recomendado${nb}≥${nb}${CONDITION_STRONG})`;
+}
+
 export function checkConditions(n: number, p: number): ConditionStatus {
   const np = n * p;
   const nq = n * (1 - p);
-  const npValid = np >= 5 - CONDITION_EPSILON;
-  const nqValid = nq >= 5 - CONDITION_EPSILON;
+  const npValid = np >= CONDITION_MIN - CONDITION_EPSILON;
+  const nqValid = nq >= CONDITION_MIN - CONDITION_EPSILON;
   const isValid = npValid && nqValid;
+
+  const npLevel = levelFor(np);
+  const nqLevel = levelFor(nq);
+  const level = conditionSeverity(npLevel) >= conditionSeverity(nqLevel) ? npLevel : nqLevel;
 
   return {
     np,
@@ -179,9 +260,10 @@ export function checkConditions(n: number, p: number): ConditionStatus {
     npValid,
     nqValid,
     isValid,
-    label: isValid
-      ? 'Aproximación válida'
-      : 'Condición incumplida: usar exacta o Poisson',
+    npLevel,
+    nqLevel,
+    level,
+    label: describeCondition(np, nq, npLevel, nqLevel, level),
   };
 }
 
